@@ -33,6 +33,8 @@ vi.mock('@/api/labs/LabsApi.ts', () => ({
   getLabSubmissionStub: vi.fn(),
   getReviewQueueStub: vi.fn(),
   getLabReviewStub: vi.fn(),
+  getLabAttemptFileStub: vi.fn(),
+  saveLabReviewStub: vi.fn(),
 }));
 
 vi.mock('@/api/semesters/SemestersApi.ts', () => ({

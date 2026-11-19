@@ -8,9 +8,13 @@ import { AttemptResult } from '@/types/AttemptResult.ts';
 import { formatNumericDate } from '@/utils/DateFormatter.ts';
 import { formatFileSize } from '@/utils/FileFormatter.ts';
 
-const props = defineProps<{
-  attempt: LabAttempt;
-}>();
+const props = withDefaults(
+  defineProps<{
+    attempt: LabAttempt;
+    commentLabel?: string;
+  }>(),
+  { commentLabel: 'Ваш комментарий' },
+);
 
 const resultLabels: Record<AttemptResult, string> = {
   [AttemptResult.Rejected]: 'Отклонено',
@@ -53,7 +57,7 @@ const fileSize = computed<string>(() =>
       v-if="attempt.comment !== null"
       class="lab-attempt-card__comment"
     >
-      Ваш комментарий: {{ attempt.comment }}
+      {{ commentLabel }}: {{ attempt.comment }}
     </p>
 
     <div class="lab-attempt-card__file">

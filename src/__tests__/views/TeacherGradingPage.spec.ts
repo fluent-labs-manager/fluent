@@ -2,7 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import TeacherGradingPage from '@/views/TeacherGradingPage.vue';
-import { getLabReviewStub } from '@/api/labs/LabsApi.ts';
+import { createLabFilePreview, downloadLabFile } from '@/utils/LabFile.ts';
+import {
+  getLabReviewStub,
+  getLabAttemptFileStub,
+  saveLabReviewStub,
+} from '@/api/labs/LabsApi.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 import {
@@ -10,12 +15,34 @@ import {
   studentFixture,
   teacherFixture,
 } from '../fixtures.ts';
-vi.mock('@/api/labs/LabsApi.ts', () => ({ getLabReviewStub: vi.fn() }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('@/api/labs/LabsApi.ts', () => ({
+  getLabReviewStub: vi.fn(),
+  getLabAttemptFileStub: vi.fn(),
+  saveLabReviewStub: vi.fn(),
+}));
+vi.mock('@/utils/LabFile.ts', () => ({
+  createLabFilePreview: vi.fn(),
+  downloadLabFile: vi.fn(),
+}));
 vi.mock('vue-router', () => ({
-  useRouter: (): { push: ReturnType<typeof vi.fn> } => ({ push: vi.fn() }),
+  useRouter: (): { push: ReturnType<typeof vi.fn> } => ({ push }),
 }));
 const mounted: ReturnType<typeof mount>[] = [];
 beforeEach(() => {
+  push.mockReset();
+  const accepted = structuredClone(labReviewFixture);
+  accepted.attempt.result = 'accepted';
+  vi.mocked(saveLabReviewStub).mockReset().mockResolvedValue(accepted);
+  vi.mocked(getLabAttemptFileStub)
+    .mockReset()
+    .mockResolvedValue(new Blob(['code']));
+  vi.mocked(createLabFilePreview).mockReset().mockResolvedValue({
+    kind: 'text',
+    text: '<script>not executed</script>',
+    dispose: vi.fn(),
+  });
+  vi.mocked(downloadLabFile).mockReset();
   vi.mocked(getLabReviewStub)
     .mockReset()
     .mockResolvedValue(structuredClone(labReviewFixture));
@@ -92,5 +119,96 @@ describe('выбранная попытка', () => {
   it('для студента не загружает детали', async () => {
     await mountPage(501, true);
     expect(getLabReviewStub).not.toHaveBeenCalled();
+  });
+});
+
+describe('действия преподавателя', () => {
+  it('принимает с оценкой и комментарием и возвращает в очередь', async () => {
+    const wrapper = await mountPage();
+    await wrapper.get('#review-grade').setValue('8.5');
+    await wrapper.get('#review-feedback').setValue('Хорошо');
+    await wrapper.get('.save-grade-btn').trigger('click');
+    await flushPromises();
+    expect(saveLabReviewStub).toHaveBeenCalledWith(501, {
+      result: 'accepted',
+      grade: 8.5,
+      comment: 'Хорошо',
+    });
+    expect(push).toHaveBeenCalledWith({ name: 'review-queue' });
+  });
+  it('возврат требует комментария и не требует оценки', async () => {
+    const wrapper = await mountPage();
+    await wrapper.get('.return-btn').trigger('click');
+    expect(wrapper.text()).toContain('Укажите причину возврата');
+    expect(saveLabReviewStub).not.toHaveBeenCalled();
+    await wrapper.get('#review-feedback').setValue('Исправьте тесты');
+    await wrapper.get('.return-btn').trigger('click');
+    await flushPromises();
+    expect(saveLabReviewStub).toHaveBeenCalledWith(501, {
+      result: 'rejected',
+      comment: 'Исправьте тесты',
+    });
+  });
+  it('ошибка оставляет поля на месте и повтор сохраняет решение', async () => {
+    vi.mocked(saveLabReviewStub).mockRejectedValueOnce(
+      new ApiRequestError(500, 'Ошибка сохранения'),
+    );
+    const wrapper = await mountPage();
+    await wrapper.get('#review-grade').setValue('7');
+    await wrapper.get('#review-feedback').setValue('Комментарий');
+    await wrapper.get('.save-grade-btn').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Ошибка сохранения');
+    expect(
+      (wrapper.get('#review-grade').element as HTMLInputElement).value,
+    ).toBe('7');
+    expect(
+      (wrapper.get('#review-feedback').element as HTMLTextAreaElement).value,
+    ).toBe('Комментарий');
+    expect(push).not.toHaveBeenCalled();
+    const retry = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Повторить сохранение');
+    expect(retry).toBeDefined();
+    await retry?.trigger('click');
+    await flushPromises();
+    expect(saveLabReviewStub).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenCalledOnce();
+  });
+  it('конфликт запрещает повтор и предлагает обновить работу', async () => {
+    vi.mocked(saveLabReviewStub).mockRejectedValue(
+      new ApiRequestError(409, 'Попытка уже проверена'),
+    );
+    const wrapper = await mountPage();
+    await wrapper.get('#review-grade').setValue('7');
+    await wrapper.get('.save-grade-btn').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.save-grade-btn').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('.return-btn').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('Обновить работу');
+    expect(push).not.toHaveBeenCalled();
+  });
+  it('код отображается текстом, а скачивание использует исходный файл', async () => {
+    const wrapper = await mountPage();
+    const view = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Просмотреть файл');
+    expect(view).toBeDefined();
+    await view?.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.file-code').text()).toBe(
+      '<script>not executed</script>',
+    );
+    expect(wrapper.find('.file-code script').exists()).toBe(false);
+    const download = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Скачать файл');
+    expect(download).toBeDefined();
+    await download?.trigger('click');
+    await flushPromises();
+    expect(downloadLabFile).toHaveBeenCalledWith(
+      expect.any(Blob),
+      'otchet.pdf',
+    );
   });
 });

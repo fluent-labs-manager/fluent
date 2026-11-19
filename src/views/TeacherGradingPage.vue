@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import Message from 'primevue/message';
 import Button from 'primevue/button';
 import ProgressSpinner from 'primevue/progressspinner';
+import LabAttemptCard from '@/components/LabAttemptCard.vue';
+import { useLabReviewDecision } from '@/composables/useLabReviewDecision.ts';
+import type { ReviewAction } from '@/composables/useLabReviewDecision.ts';
+import { useLabReviewFile } from '@/composables/useLabReviewFile.ts';
+import { formatDateTime } from '@/utils/DateFormatter.ts';
 import { useLabReview } from '@/composables/useLabReview.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { UserRole } from '@/types/UserRole.ts';
 import { LabStatus } from '@/types/LabStatus.ts';
 import { AttemptResult } from '@/types/AttemptResult.ts';
 import { useRouter } from 'vue-router';
-import { ChevronLeft, Code, FileText, Trash2 } from '@lucide/vue';
+import { ChevronLeft, Code, Download, FileText, Trash2 } from '@lucide/vue';
 
 const props = withDefaults(defineProps<{ attemptId?: number | null }>(), {
   attemptId: null,
@@ -49,9 +54,68 @@ function retry(): void {
 
 const questions = ref<string[]>(['']);
 
-const feedbackComment = ref('');
+const enabled = computed(() => userStore.user?.role === UserRole.Teacher);
+const {
+  grade,
+  comment: feedbackComment,
+  gradeError,
+  commentError,
+  error: saveError,
+  isSaving,
+  isComplete,
+  hasConflict,
+  lastAction,
+  save,
+} = useLabReviewDecision(review, enabled);
+const {
+  preview,
+  isOpen: previewOpen,
+  busy: fileBusy,
+  error: fileError,
+  openPreview,
+  closePreview,
+  download,
+} = useLabReviewFile(review, enabled);
+const formBusy = computed(
+  () => isSaving.value || isComplete.value || hasConflict.value,
+);
+const previewPanel = ref<HTMLElement | null>(null);
+const previewButton = ref<HTMLButtonElement | null>(null);
+const previousAttempts = computed(() =>
+  [...(review.value?.attempts ?? [])]
+    .filter((attempt) => attempt.id !== review.value?.attempt.id)
+    .sort((a, b) => b.number - a.number),
+);
+watch(
+  () => props.attemptId,
+  () => {
+    questions.value = [''];
+  },
+);
 
-const grade = ref<number | ''>(0);
+async function viewFile(): Promise<void> {
+  await openPreview();
+  await nextTick();
+  previewPanel.value?.focus();
+}
+function closeFile(): void {
+  closePreview();
+  previewButton.value?.focus();
+}
+async function handleDecision(action: ReviewAction): Promise<void> {
+  const result = await save(action);
+  if (result !== null) {
+    closePreview();
+    review.value = result;
+    void router.push({ name: 'review-queue' });
+  }
+}
+function retrySave(): void {
+  if (lastAction.value !== null) {
+    void handleDecision(lastAction.value);
+  }
+}
+
 const maxGrade = computed(() => review.value?.maxGrade ?? 0);
 
 const handleGoBack = (): void => {
@@ -82,6 +146,63 @@ const handleRemoveQuestion = (index: number): void => {
       <h1 class="page-title">Оценивание</h1>
     </header>
 
+    <section
+      v-if="previewOpen"
+      ref="previewPanel"
+      class="card file-preview"
+      tabindex="-1"
+      aria-label="Просмотр файла"
+    >
+      <div class="preview-header">
+        <h2>Просмотр файла</h2>
+        <Button
+          label="Закрыть просмотр"
+          type="button"
+          severity="secondary"
+          @click="closeFile"
+        />
+      </div>
+      <p
+        v-if="fileBusy === 'preview'"
+        role="status"
+      >
+        Загрузка файла…
+      </p>
+      <Message
+        v-else-if="fileError !== null"
+        severity="error"
+      >
+        {{ fileError }}
+        <Button
+          label="Повторить просмотр"
+          type="button"
+          @click="viewFile"
+        />
+      </Message>
+      <pre
+        v-else-if="preview?.kind === 'text'"
+        class="file-code"
+        >{{ preview.text }}</pre>
+      <iframe
+        v-else-if="preview?.kind === 'pdf'"
+        :src="preview.url"
+        class="file-pdf"
+        title="Отчёт студента"
+        sandbox="allow-scripts"
+      />
+      <div v-else>
+        <p>
+          Для этого формата предпросмотр недоступен. Скачайте файл, чтобы
+          открыть его.
+        </p>
+        <Button
+          label="Скачать файл"
+          type="button"
+          :disabled="fileBusy !== null"
+          @click="download()"
+        />
+      </div>
+    </section>
     <div
       v-if="loading"
       class="grading-state"
@@ -139,29 +260,77 @@ const handleRemoveQuestion = (index: number): void => {
             />
             <span class="file-name">{{ student.fileName }}</span>
           </div>
+          <p class="student-submission-date">
+            Попытка {{ review.attempt.number }} ·
+            {{ formatDateTime(review.attempt.submittedAt) }}
+          </p>
+          <p
+            v-if="review.attempt.comment !== null"
+            class="student-comment"
+          >
+            {{ review.attempt.comment }}
+          </p>
         </article>
 
         <div class="review-actions">
           <button
+            ref="previewButton"
             class="action-outline-btn"
             type="button"
-            disabled
-            title="Просмотр файла пока недоступен"
+            :disabled="fileBusy !== null || isSaving"
+            @click="viewFile"
           >
             <FileText :size="16" />
-            Открыть отчет
+            Просмотреть файл
           </button>
 
           <button
             class="action-outline-btn"
             type="button"
-            disabled
-            title="Просмотр файла пока недоступен"
+            :disabled="fileBusy !== null || isSaving"
+            @click="download()"
           >
-            <Code :size="16" />
-            Открыть код
+            <Download :size="16" />
+            Скачать файл
           </button>
         </div>
+        <p
+          v-if="fileBusy === 'download'"
+          role="status"
+        >
+          Загрузка файла для скачивания…
+        </p>
+        <Message
+          v-if="fileError !== null && !previewOpen"
+          severity="error"
+          >{{ fileError }}</Message
+        >
+        <section
+          class="history"
+          aria-label="История сдач"
+        >
+          <h2 class="history-title">История сдач</h2>
+          <p v-if="previousAttempts.length === 0">Предыдущих попыток нет</p>
+          <div
+            v-for="attempt in previousAttempts"
+            :key="attempt.id"
+            class="history-item"
+          >
+            <LabAttemptCard
+              :attempt="attempt"
+              comment-label="Комментарий студента"
+            />
+            <Button
+              label="Скачать файл попытки"
+              type="button"
+              severity="secondary"
+              variant="text"
+              :aria-label="'Скачать файл попытки ' + String(attempt.number)"
+              :disabled="fileBusy !== null"
+              @click="download(attempt)"
+            />
+          </div>
+        </section>
       </section>
 
       <section class="column-defense">
@@ -178,6 +347,7 @@ const handleRemoveQuestion = (index: number): void => {
                 class="remove-question-btn"
                 type="button"
                 title="Удалить вопрос"
+                :disabled="formBusy"
                 @click="handleRemoveQuestion(index)"
               >
                 <Trash2 :size="14" />
@@ -186,6 +356,7 @@ const handleRemoveQuestion = (index: number): void => {
 
             <textarea
               v-model="questions[index]"
+              :disabled="formBusy"
               class="question-input"
               placeholder="Введите вопрос к защите..."
               rows="2"
@@ -200,6 +371,7 @@ const handleRemoveQuestion = (index: number): void => {
           <button
             class="add-question-btn"
             type="button"
+            :disabled="formBusy"
             @click="handleAddQuestion"
           >
             + Добавить вопрос...
@@ -207,39 +379,116 @@ const handleRemoveQuestion = (index: number): void => {
         </article>
 
         <div class="comment-field">
+          <label for="review-feedback">Комментарий преподавателя</label>
           <textarea
+            id="review-feedback"
             v-model="feedbackComment"
+            :disabled="formBusy"
+            :aria-invalid="commentError !== null"
+            :aria-describedby="
+              commentError !== null ? 'comment-error' : undefined
+            "
             class="comment-textarea"
             placeholder="Добавьте обратную связь по работе (замечания, комментарии)..."
           ></textarea>
+          <p
+            v-if="commentError !== null"
+            id="comment-error"
+            class="field-error"
+            role="alert"
+          >
+            {{ commentError }}
+          </p>
         </div>
       </section>
 
       <section class="column-grade">
         <article class="card grade-card">
           <h2 class="grade-title">Ввод оценки</h2>
-          <span class="grade-subtitle">Итоговый балл</span>
+          <label
+            for="review-grade"
+            class="grade-subtitle"
+            >Итоговый балл</label
+          >
 
           <div class="grade-input-wrapper">
             <input
+              id="review-grade"
               v-model.number="grade"
+              :disabled="formBusy"
+              :aria-invalid="gradeError !== null"
+              :aria-describedby="
+                gradeError !== null ? 'grade-error' : undefined
+              "
               class="grade-input"
               type="number"
               min="0"
+              step="any"
               :max="maxGrade"
               placeholder="0"
             />
             <span class="grade-unit">/{{ maxGrade }}</span>
           </div>
 
+          <p
+            v-if="gradeError !== null"
+            id="grade-error"
+            class="field-error"
+            role="alert"
+          >
+            {{ gradeError }}
+          </p>
           <button
             class="save-grade-btn"
             type="button"
-            disabled
-            title="Сохранение оценки пока недоступно"
+            :disabled="formBusy"
+            @click="handleDecision('accepted')"
           >
-            Сохранить оценку
+            {{
+              isSaving && lastAction === 'accepted'
+                ? 'Сохранение…'
+                : 'Принять с оценкой'
+            }}
           </button>
+          <button
+            class="action-outline-btn return-btn"
+            type="button"
+            :disabled="formBusy"
+            @click="handleDecision('rejected')"
+          >
+            {{
+              isSaving && lastAction === 'rejected'
+                ? 'Сохранение…'
+                : 'Вернуть на доработку'
+            }}
+          </button>
+          <p
+            v-if="isSaving"
+            role="status"
+          >
+            Сохранение решения…
+          </p>
+          <Message
+            v-if="saveError !== null"
+            severity="error"
+          >
+            {{ saveError }}
+            <Button
+              v-if="hasConflict"
+              label="Обновить работу"
+              type="button"
+              severity="secondary"
+              @click="reload"
+            />
+            <Button
+              v-else
+              label="Повторить сохранение"
+              type="button"
+              severity="secondary"
+              :disabled="formBusy"
+              @click="retrySave"
+            />
+          </Message>
         </article>
       </section>
     </div>
@@ -247,6 +496,67 @@ const handleRemoveQuestion = (index: number): void => {
 </template>
 
 <style scoped>
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 68.25rem;
+  padding: 1.25rem;
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.preview-header h2 {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+}
+
+.file-code {
+  max-height: 32rem;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  white-space: pre;
+  overflow: auto;
+}
+
+.file-pdf {
+  width: 100%;
+  height: 32rem;
+  border: none;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.history-title {
+  margin: 0.5rem 0;
+  font-size: var(--font-size-2xl);
+}
+
+.history-item {
+  min-width: 0;
+}
+
+.student-comment,
+.student-submission-date {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-submission-date {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
 .grading-state {
   display: flex;
   align-items: center;
@@ -312,9 +622,10 @@ const handleRemoveQuestion = (index: number): void => {
 
 .column-student {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  width: 22.5rem;
+  min-width: 0;
 }
 
 .student-card {
@@ -404,9 +715,10 @@ const handleRemoveQuestion = (index: number): void => {
 
 .column-defense {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  width: 21.625rem;
+  min-width: 0;
 }
 
 .questions-card {
@@ -485,6 +797,9 @@ const handleRemoveQuestion = (index: number): void => {
 }
 
 .comment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   width: 100%;
 }
 
@@ -507,7 +822,8 @@ const handleRemoveQuestion = (index: number): void => {
 
 /* 3. Колонка ввода оценки */
 .column-grade {
-  width: 21.625rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .grade-card {
@@ -580,9 +896,26 @@ const handleRemoveQuestion = (index: number): void => {
   background-color: var(--color-btn-primary-hover);
 }
 
+.return-btn {
+  flex: none;
+  width: 100%;
+  min-height: 2.875rem;
+}
+
 .action-outline-btn:disabled,
 .save-grade-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+@media (width <= 64rem) {
+  .grading-workspace {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .grading-page {
+    padding: var(--page-offset-top) 1.25rem 1.25rem;
+  }
 }
 </style>
