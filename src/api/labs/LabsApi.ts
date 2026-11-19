@@ -1,14 +1,9 @@
 import { semesters } from '@/mocks/courses.ts';
-import { labAttempts } from '@/mocks/labAttempts.ts';
-import { courseLabs } from '@/mocks/labs.ts';
-import { mockReviewQueue } from '@/mocks/reviewQueue.ts';
+import { labReviewStore } from '@/mocks/labReviewStore.ts';
 import { getMockMode, MOCK_DELAY_MS, mockDelay } from '@/mocks/mockMode.ts';
 import type { CourseLabs } from '@/api/labs/CourseLabs.dto.ts';
-import type { Lab } from '@/api/labs/Lab.dto.ts';
-import type { LabAttempt } from '@/api/labs/LabAttempt.dto.ts';
 import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
 import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
-import { AttemptResult } from '@/types/AttemptResult.ts';
 import { LabStatus } from '@/types/LabStatus.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 import { toIsoDateTime } from '@/utils/IsoDateTime.ts';
@@ -34,7 +29,7 @@ export async function getCourseLabsStub(courseId: number): Promise<CourseLabs> {
     throw new ApiRequestError(404, 'Дисциплина не найдена');
   }
 
-  const labs = mode === 'empty' ? [] : (courseLabs[courseId] ?? []);
+  const labs = mode === 'empty' ? [] : labReviewStore.getLabs(courseId);
 
   return structuredClone({ course, labs });
 }
@@ -61,13 +56,19 @@ export async function getLabSubmissionStub(
     throw new ApiRequestError(404, 'Дисциплина не найдена');
   }
 
-  const lab = (courseLabs[courseId] ?? []).find((item) => item.id === labId);
+  const lab = labReviewStore
+    .getLabs(courseId)
+    .find((item) => item.id === labId);
 
   if (lab === undefined) {
     throw new ApiRequestError(404, 'Работа не найдена');
   }
 
-  return structuredClone({ course, lab, attempts: labAttempts[labId] ?? [] });
+  return structuredClone({
+    course,
+    lab,
+    attempts: labReviewStore.getLab(courseId, labId).attempts,
+  });
 }
 
 // на сколько шагов делится имитация загрузки файла
@@ -100,7 +101,7 @@ export async function submitLabAttemptStub(
   const course = semesters
     .flatMap((semester) => semester.courses)
     .find((item) => item.id === courseId);
-  const labs = courseLabs[courseId] ?? [];
+  const labs = labReviewStore.getLabs(courseId);
   const labIndex = labs.findIndex((item) => item.id === labId);
   const lab = labs[labIndex];
 
@@ -129,37 +130,20 @@ export async function submitLabAttemptStub(
     onProgress((step * 100) / UPLOAD_STEPS);
   }
 
-  const submittedAt = toIsoDateTime(new Date().toISOString());
-  const attempts = labAttempts[labId] ?? [];
-  const lastId = Object.values(labAttempts)
-    .flatMap((items) => items ?? [])
-    .reduce((max, item) => Math.max(max, item.id), 0);
-  const attempt: LabAttempt = {
-    id: lastId + 1,
-    number: attempts.length + 1,
-    submittedAt,
-    file: { name: file.name, size: file.size },
+  // Статус проверяется повторно при завершении: другая загрузка могла
+  // уже создать попытку. Работа и история изменяются вместе.
+  signal?.throwIfAborted();
+  const result = labReviewStore.submit(
+    courseId,
+    labId,
+    { name: file.name, size: file.size },
     comment,
-    teacherComment: null,
-    result: AttemptResult.Pending,
-  };
-  const submittedLab: Lab = {
-    id: lab.id,
-    number: lab.number,
-    title: lab.title,
-    deadline: lab.deadline,
-    variant: lab.variant,
-    status: LabStatus.PendingReview,
-    submittedAt,
-  };
-
-  labAttempts[labId] = [...attempts, attempt];
-  labs[labIndex] = submittedLab;
-
+    toIsoDateTime(new Date().toISOString()),
+  );
   return structuredClone({
     course,
-    lab: submittedLab,
-    attempts: labAttempts[labId],
+    lab: result.lab,
+    attempts: result.attempts,
   });
 }
 
@@ -178,5 +162,5 @@ export async function getReviewQueueStub(): Promise<ReviewQueueItem[]> {
     return [];
   }
 
-  return structuredClone(mockReviewQueue);
+  return labReviewStore.getQueue();
 }

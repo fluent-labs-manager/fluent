@@ -6,6 +6,7 @@ interface LabBase {
   number: number;
   title: string;
   deadline: IsoDateTime;
+  maxGrade: number;
 }
 
 // на MVP вариант выдан у каждой работы, кроме недоступной

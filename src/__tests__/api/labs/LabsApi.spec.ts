@@ -163,6 +163,40 @@ describe('submitLabAttemptStub', () => {
     expect(submission.attempts).toHaveLength(3);
   });
 
+  it('отправленная попытка попадает в общую очередь преподавателя', async () => {
+    const submission = (await submit(1, 102)) as LabSubmission;
+    const queuePromise = api.getReviewQueueStub();
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    expect(await queuePromise).toContainEqual(
+      expect.objectContaining({
+        id: submission.attempts.at(-1)?.id,
+        studentId: 1,
+        courseId: 1,
+        labId: 102,
+      }),
+    );
+  });
+
+  it('параллельные загрузки создают только одну попытку', async () => {
+    const results = [
+      api.submitLabAttemptStub(1, 102, file, null),
+      api.submitLabAttemptStub(1, 102, file, null),
+    ].map((promise) =>
+      promise.then(
+        (value) => value,
+        (error: unknown) => error,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    const settled = await Promise.all(results);
+    expect(
+      settled.filter((value) => value instanceof SubmitError),
+    ).toHaveLength(1);
+    const submissionPromise = api.getLabSubmissionStub(1, 102);
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    expect((await submissionPromise).attempts).toHaveLength(3);
+  });
+
   it('второй раз ту же работу не отправить', async () => {
     await submit(1, 102);
     const error = await submit(1, 102);

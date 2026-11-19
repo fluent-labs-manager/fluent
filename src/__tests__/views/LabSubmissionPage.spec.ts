@@ -669,6 +669,7 @@ describe('LabSubmissionPage', () => {
       number: 3,
       title: 'Работа В',
       status: LabStatus.Locked,
+      maxGrade: 10,
       deadline: toIsoDateTime('2026-10-29T23:59:00+03:00'),
     };
     data.attempts = [];

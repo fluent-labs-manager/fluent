@@ -12,4 +12,6 @@ export interface LabAttempt {
   comment: string | null;
   teacherComment: string | null;
   result: AttemptResult;
+  // сохраняется у принятой попытки, в том числе после следующих пересдач
+  grade?: number;
 }
