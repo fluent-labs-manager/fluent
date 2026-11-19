@@ -1,5 +1,9 @@
 import { semesters } from '@/mocks/courses.ts';
-import { labReviewStore } from '@/mocks/labReviewStore.ts';
+import {
+  labReviewRepository,
+  resetLabReviewFixtures,
+} from '@/mocks/labReviewRepository.ts';
+import type { LabReview, LabReviewDecision } from '@/api/labs/LabReview.dto.ts';
 import { getMockMode, MOCK_DELAY_MS, mockDelay } from '@/mocks/mockMode.ts';
 import type { CourseLabs } from '@/api/labs/CourseLabs.dto.ts';
 import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
@@ -29,7 +33,8 @@ export async function getCourseLabsStub(courseId: number): Promise<CourseLabs> {
     throw new ApiRequestError(404, 'Дисциплина не найдена');
   }
 
-  const labs = mode === 'empty' ? [] : labReviewStore.getLabs(courseId);
+  const labs =
+    mode === 'empty' ? [] : await labReviewRepository.getLabs(courseId);
 
   return structuredClone({ course, labs });
 }
@@ -56,18 +61,13 @@ export async function getLabSubmissionStub(
     throw new ApiRequestError(404, 'Дисциплина не найдена');
   }
 
-  const lab = labReviewStore
-    .getLabs(courseId)
-    .find((item) => item.id === labId);
-
-  if (lab === undefined) {
-    throw new ApiRequestError(404, 'Работа не найдена');
-  }
+  const record = await labReviewRepository.getLab(courseId, labId);
+  const lab = record.lab;
 
   return structuredClone({
     course,
     lab,
-    attempts: labReviewStore.getLab(courseId, labId).attempts,
+    attempts: record.attempts,
   });
 }
 
@@ -80,7 +80,7 @@ let hasUploadFailed = false;
 /**
  * временная заглушка: отправка работы на проверку. Имитирует загрузку файла
  * и сообщает её ход в onProgress (от 0 до 100). Попытка и новый статус
- * сохраняются в моках, поэтому до перезагрузки вкладки их видно на всех страницах.
+ * сохраняются вместе с файлом в IndexedDB и доступны после перезагрузки.
  * Через signal загрузку можно отменить: тогда бросается AbortError, а попытка
  * не создаётся
  * TODO: заменить на запрос через ApiResolver, когда появится контракт API
@@ -101,7 +101,7 @@ export async function submitLabAttemptStub(
   const course = semesters
     .flatMap((semester) => semester.courses)
     .find((item) => item.id === courseId);
-  const labs = labReviewStore.getLabs(courseId);
+  const labs = await labReviewRepository.getLabs(courseId);
   const labIndex = labs.findIndex((item) => item.id === labId);
   const lab = labs[labIndex];
 
@@ -133,12 +133,13 @@ export async function submitLabAttemptStub(
   // Статус проверяется повторно при завершении: другая загрузка могла
   // уже создать попытку. Работа и история изменяются вместе.
   signal?.throwIfAborted();
-  const result = labReviewStore.submit(
+  const result = await labReviewRepository.submit(
     courseId,
     labId,
-    { name: file.name, size: file.size },
+    file,
     comment,
     toIsoDateTime(new Date().toISOString()),
+    signal,
   );
   return structuredClone({
     course,
@@ -150,7 +151,9 @@ export async function submitLabAttemptStub(
 /**
  * Очередь работ на проверку для преподавателя
  */
-export async function getReviewQueueStub(): Promise<ReviewQueueItem[]> {
+export async function getReviewQueueStub(
+  courseId?: number,
+): Promise<ReviewQueueItem[]> {
   await mockDelay();
   const mode = getMockMode();
 
@@ -162,5 +165,46 @@ export async function getReviewQueueStub(): Promise<ReviewQueueItem[]> {
     return [];
   }
 
-  return labReviewStore.getQueue();
+  return labReviewRepository.getQueue(courseId);
+}
+
+// В review-error падает только первое сохранение решения в этой вкладке.
+let hasReviewFailed = false;
+
+async function reviewRequestDelay(): Promise<void> {
+  await mockDelay();
+  if (getMockMode() === 'error') {
+    throw new ApiRequestError(503, 'Сервис временно недоступен');
+  }
+}
+
+export async function getLabReviewStub(attemptId: number): Promise<LabReview> {
+  await reviewRequestDelay();
+  return labReviewRepository.getReview(attemptId);
+}
+
+export async function getLabAttemptFileStub(attemptId: number): Promise<Blob> {
+  await reviewRequestDelay();
+  return labReviewRepository.getFile(attemptId);
+}
+
+export async function saveLabReviewStub(
+  attemptId: number,
+  decision: LabReviewDecision,
+): Promise<LabReview> {
+  await reviewRequestDelay();
+  if (getMockMode() === 'review-error' && !hasReviewFailed) {
+    hasReviewFailed = true;
+    throw new ApiRequestError(
+      500,
+      'Не удалось сохранить решение. Повторите запрос.',
+    );
+  }
+  return labReviewRepository.review(attemptId, decision);
+}
+
+export async function resetLabsMockStub(): Promise<void> {
+  await resetLabReviewFixtures();
+  hasUploadFailed = false;
+  hasReviewFailed = false;
 }

@@ -13,8 +13,8 @@ import { LabStatus } from '@/types/LabStatus.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 
 // Единственное изменяемое состояние сдач. labs.ts и labAttempts.ts — фикстуры.
-// Пока без persistence: при перезагрузке вкладки состояние создаётся заново.
-interface StudentLab {
+// Синхронная модель; IndexedDB-репозиторий сохраняет её снимок в транзакции.
+export interface StudentLab {
   student: typeof currentUser;
   courseId: number;
   courseTitle: string;
@@ -22,7 +22,8 @@ interface StudentLab {
   attempts: LabAttempt[];
 }
 
-interface LabReviewStore {
+export interface LabReviewStore {
+  snapshot: () => StudentLab[];
   getLab: (courseId: number, labId: number, studentId?: number) => StudentLab;
   getLabs: (courseId: number, studentId?: number) => Lab[];
   submit: (
@@ -38,7 +39,7 @@ interface LabReviewStore {
   review: (attemptId: number, decision: LabReviewDecision) => LabReview;
 }
 
-export function createLabReviewStore(): LabReviewStore {
+export function createLabReviewSeed(): StudentLab[] {
   const records: StudentLab[] = semesters.flatMap((semester) =>
     semester.courses.flatMap((course) =>
       (courseLabs[course.id] ?? []).map((lab) => ({
@@ -74,6 +75,13 @@ export function createLabReviewStore(): LabReviewStore {
     }
   }
 
+  return records;
+}
+
+export function createLabReviewStore(
+  initialRecords = createLabReviewSeed(),
+): LabReviewStore {
+  const records = structuredClone(initialRecords);
   let nextAttemptId =
     Math.max(0, ...records.flatMap((r) => r.attempts.map((a) => a.id))) + 1;
 
@@ -231,7 +239,13 @@ export function createLabReviewStore(): LabReviewStore {
     return getReview(attemptId);
   }
 
-  return { getLab, getLabs, submit, getQueue, getReview, review };
+  return {
+    getLab,
+    getLabs,
+    submit,
+    getQueue,
+    getReview,
+    review,
+    snapshot: () => structuredClone(records),
+  };
 }
-
-export const labReviewStore = createLabReviewStore();

@@ -12,6 +12,7 @@
     "test:unit:ci": "vitest run",
     "test:unit:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:api": "playwright test --config playwright.api.config.ts",
     "test:e2e:install": "playwright install",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
