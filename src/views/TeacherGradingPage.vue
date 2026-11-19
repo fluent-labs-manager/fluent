@@ -1,40 +1,61 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import Message from 'primevue/message';
+import Button from 'primevue/button';
+import ProgressSpinner from 'primevue/progressspinner';
+import { useLabReview } from '@/composables/useLabReview.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { UserRole } from '@/types/UserRole.ts';
+import { LabStatus } from '@/types/LabStatus.ts';
+import { AttemptResult } from '@/types/AttemptResult.ts';
 import { useRouter } from 'vue-router';
 import { ChevronLeft, Code, FileText, Trash2 } from '@lucide/vue';
 
-const router = useRouter();
-
-const student = ref({
-  name: 'Горелова Ульяна',
-  group: 'P3322',
-  variant: 42,
-  labNumber: 3,
-  fileName: 'myau.py',
+const props = withDefaults(defineProps<{ attemptId?: number | null }>(), {
+  attemptId: null,
 });
 
-const questions = ref<string[]>([
-  'Объясните выбор каскадного удаления для таблицы OrderDetails.',
-]);
+const router = useRouter();
+
+const userStore = useUserStore();
+const { review, isLoading, error, reload } = useLabReview(
+  () => props.attemptId,
+  () => userStore.user?.role === UserRole.Teacher,
+);
+const loading = computed(
+  () =>
+    userStore.isLoading ||
+    (userStore.user === null && userStore.error === null) ||
+    isLoading.value,
+);
+const pageError = computed(() => userStore.error ?? error.value);
+const student = computed(() => ({
+  name: review.value?.student.name ?? '',
+  group: review.value?.student.group ?? '',
+  variant:
+    review.value !== null && review.value.lab.status !== LabStatus.Locked
+      ? review.value.lab.variant
+      : null,
+  labNumber: review.value?.lab.number ?? null,
+  fileName: review.value?.attempt.file.name ?? '',
+}));
+function retry(): void {
+  if (userStore.user === null) {
+    void userStore.loadUser();
+  } else {
+    void reload();
+  }
+}
+
+const questions = ref<string[]>(['']);
 
 const feedbackComment = ref('');
 
 const grade = ref<number | ''>(0);
-const maxGrade = 10;
-const gradeError = ref('');
+const maxGrade = computed(() => review.value?.maxGrade ?? 0);
 
 const handleGoBack = (): void => {
   void router.push({ name: 'review-queue' });
-};
-
-const handleOpenReport = (): void => {
-  // Открытие отчета (например, превью или модалка)
-  alert('Открытие PDF-отчета студента Горелова Ульяна');
-};
-
-const handleOpenCode = (): void => {
-  // Открытие файла с кодом
-  alert('Просмотр исходного кода myau.py');
 };
 
 const handleAddQuestion = (): void => {
@@ -43,17 +64,6 @@ const handleAddQuestion = (): void => {
 
 const handleRemoveQuestion = (index: number): void => {
   questions.value.splice(index, 1);
-};
-
-const handleSaveGrade = (): void => {
-  gradeError.value = '';
-
-  if (grade.value === '' || grade.value < 0 || grade.value > maxGrade) {
-    gradeError.value = `Балл должен быть от 0 до ${String(maxGrade)}`;
-    return;
-  }
-
-  void router.push({ name: 'review-queue' });
 };
 </script>
 
@@ -72,7 +82,40 @@ const handleSaveGrade = (): void => {
       <h1 class="page-title">Оценивание</h1>
     </header>
 
-    <div class="grading-workspace">
+    <div
+      v-if="loading"
+      class="grading-state"
+      role="status"
+    >
+      <ProgressSpinner
+        class="grading-spinner"
+        aria-hidden="true"
+      />
+      Загрузка работы…
+    </div>
+    <Message
+      v-else-if="pageError !== null"
+      severity="error"
+    >
+      {{ pageError }}
+      <Button
+        v-if="props.attemptId !== null"
+        label="Повторить загрузку"
+        type="button"
+        @click="retry"
+      />
+    </Message>
+    <Message
+      v-else-if="
+        review !== null && review.attempt.result !== AttemptResult.Pending
+      "
+      severity="info"
+      >Эта попытка уже проверена. Выберите актуальную работу в очереди.</Message
+    >
+    <div
+      v-else-if="review !== null"
+      class="grading-workspace"
+    >
       <section class="column-student">
         <article class="card student-card">
           <div class="student-header">
@@ -84,6 +127,9 @@ const handleSaveGrade = (): void => {
             >
           </div>
 
+          <p class="course-title">
+            {{ review.courseTitle }} · {{ review.lab.title }}
+          </p>
           <h2 class="student-name">{{ student.name }}</h2>
 
           <div class="file-chip">
@@ -99,7 +145,8 @@ const handleSaveGrade = (): void => {
           <button
             class="action-outline-btn"
             type="button"
-            @click="handleOpenReport"
+            disabled
+            title="Просмотр файла пока недоступен"
           >
             <FileText :size="16" />
             Открыть отчет
@@ -108,7 +155,8 @@ const handleSaveGrade = (): void => {
           <button
             class="action-outline-btn"
             type="button"
-            @click="handleOpenCode"
+            disabled
+            title="Просмотр файла пока недоступен"
           >
             <Code :size="16" />
             Открыть код
@@ -184,17 +232,11 @@ const handleSaveGrade = (): void => {
             <span class="grade-unit">/{{ maxGrade }}</span>
           </div>
 
-          <p
-            v-if="gradeError"
-            class="field-error"
-          >
-            {{ gradeError }}
-          </p>
-
           <button
             class="save-grade-btn"
             type="button"
-            @click="handleSaveGrade"
+            disabled
+            title="Сохранение оценки пока недоступно"
           >
             Сохранить оценку
           </button>
@@ -205,6 +247,17 @@ const handleSaveGrade = (): void => {
 </template>
 
 <style scoped>
+.grading-state {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.grading-spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .grading-page {
   display: flex;
   flex-direction: column;
@@ -525,5 +578,11 @@ const handleSaveGrade = (): void => {
 
 .save-grade-btn:hover {
   background-color: var(--color-btn-primary-hover);
+}
+
+.action-outline-btn:disabled,
+.save-grade-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

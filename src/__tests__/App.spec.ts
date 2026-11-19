@@ -4,7 +4,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import App from '../App.vue';
 import router from '@/router/index.ts';
 import { getAccountProfileStub } from '@/api/account/AccountApi.ts';
-import { getCourseLabsStub, getLabSubmissionStub } from '@/api/labs/LabsApi.ts';
+import {
+  getCourseLabsStub,
+  getLabSubmissionStub,
+  getReviewQueueStub,
+  getLabReviewStub,
+} from '@/api/labs/LabsApi.ts';
 import { getSemestersStub } from '@/api/semesters/SemestersApi.ts';
 import { getCurrentUserStub } from '@/api/users/UsersApi.ts';
 import {
@@ -15,6 +20,8 @@ import {
   studentProfileFixture,
   teacherFixture,
   teacherProfileFixture,
+  reviewQueueFixture,
+  labReviewFixture,
 } from './fixtures.ts';
 
 vi.mock('@/api/account/AccountApi.ts', () => ({
@@ -24,6 +31,8 @@ vi.mock('@/api/account/AccountApi.ts', () => ({
 vi.mock('@/api/labs/LabsApi.ts', () => ({
   getCourseLabsStub: vi.fn(),
   getLabSubmissionStub: vi.fn(),
+  getReviewQueueStub: vi.fn(),
+  getLabReviewStub: vi.fn(),
 }));
 
 vi.mock('@/api/semesters/SemestersApi.ts', () => ({
@@ -60,6 +69,12 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
 
 describe('App', () => {
   beforeEach(() => {
+    vi.mocked(getReviewQueueStub)
+      .mockReset()
+      .mockResolvedValue(structuredClone(reviewQueueFixture));
+    vi.mocked(getLabReviewStub)
+      .mockReset()
+      .mockResolvedValue(structuredClone(labReviewFixture));
     vi.mocked(getSemestersStub).mockResolvedValue(
       structuredClone(semestersFixture),
     );
@@ -242,6 +257,31 @@ describe('App', () => {
   });
 
   // конструктор баллов доступен только преподавателю
+  describe('доступ к проверке работ', () => {
+    it.each(['/review-queue', '/grading/501'])(
+      'студента по прямой ссылке %s уводит на главную без загрузки очереди и попытки',
+      async (path) => {
+        await mountAt(path);
+        expect(router.currentRoute.value.name).toBe('home');
+        expect(getReviewQueueStub).not.toHaveBeenCalled();
+        expect(getLabReviewStub).not.toHaveBeenCalled();
+      },
+    );
+
+    it('преподавателю открывает очередь и попытку по ID', async () => {
+      vi.mocked(getCurrentUserStub).mockResolvedValue(
+        structuredClone(teacherFixture),
+      );
+      const wrapper = await mountAt('/review-queue');
+      expect(wrapper.find('h1').text()).toBe('Очередь проверки');
+      expect(getReviewQueueStub).toHaveBeenCalledOnce();
+      await router.push('/grading/501');
+      await flushPromises();
+      expect(getLabReviewStub).toHaveBeenCalledWith(501);
+      expect(wrapper.find('.student-name').text()).toBe(studentFixture.name);
+    });
+  });
+
   describe('доступ к конструктору баллов', () => {
     function useTeacher(): void {
       vi.mocked(getCurrentUserStub).mockResolvedValue(

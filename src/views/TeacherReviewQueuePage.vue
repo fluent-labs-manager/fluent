@@ -1,81 +1,42 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { ChevronLeft, ChevronRight, Video } from '@lucide/vue';
+import { computed } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
+import { ChevronLeft, ChevronRight, RotateCw, Video } from '@lucide/vue';
 import Button from 'primevue/button';
-import Tag from 'primevue/tag';
-
-interface QueueStudent {
-  id: number;
-  name: string;
-  group: string;
-  labNumber: number;
-  variant: number;
-  status: 'done' | 'waiting';
-  grade?: string;
-}
+import Message from 'primevue/message';
+import ProgressSpinner from 'primevue/progressspinner';
+import Select from 'primevue/select';
+import { useReviewQueue } from '@/composables/useReviewQueue.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { UserRole } from '@/types/UserRole.ts';
+import { formatDateTime } from '@/utils/DateFormatter.ts';
 
 const router = useRouter();
-
-const courseTitle = ref('Разработка Веб-приложений');
-const streamTitle = ref('ПОТОК 1.2');
-const connectedStudentsCount = ref(14);
-
-const students = ref<QueueStudent[]>([
-  {
-    id: 1,
-    name: 'Горелова Ульяна',
-    group: 'P3322',
-    labNumber: 4,
-    variant: 12,
-    status: 'done',
-    grade: '9 / 10',
-  },
-  {
-    id: 2,
-    name: 'Фокин Владимир',
-    group: 'P3322',
-    labNumber: 5,
-    variant: 15,
-    status: 'waiting',
-  },
-  {
-    id: 3,
-    name: 'Ярулина Алеся',
-    group: 'P3322',
-    labNumber: 4,
-    variant: 2,
-    status: 'waiting',
-  },
-  {
-    id: 4,
-    name: 'Петрова Мария',
-    group: 'P3322',
-    labNumber: 1,
-    variant: 7,
-    status: 'waiting',
-  },
-]);
-
-const handleOpenStudentGrading = (student: QueueStudent): void => {
-  void router.push({
-    name: 'grading',
-    query: {
-      studentId: student.id,
-      name: student.name,
-      variant: student.variant,
-      lab: student.labNumber,
-    },
-  });
-};
-
-const handleJoinCall = (): void => {
-  window.open('https://telemost.yandex.ru', '_blank');
-};
-
-const handleGoBack = (): void => {
-  void router.push({ name: 'home' });
-};
+const userStore = useUserStore();
+const enabled = computed(() => userStore.user?.role === UserRole.Teacher);
+const {
+  queue,
+  filteredQueue,
+  courses,
+  selectedCourseId,
+  isLoading,
+  error,
+  reload,
+} = useReviewQueue(enabled);
+const pageError = computed(() => userStore.error ?? error.value);
+const loading = computed(
+  () =>
+    userStore.isLoading ||
+    (userStore.user === null && userStore.error === null) ||
+    isLoading.value,
+);
+function retry(): void {
+  if (userStore.user === null) {
+    void userStore.loadUser();
+  } else {
+    void reload();
+  }
+}
 </script>
 
 <template>
@@ -84,69 +45,122 @@ const handleGoBack = (): void => {
       <Button
         class="back-btn"
         type="button"
-        @click="handleGoBack"
+        @click="router.push({ name: 'home' })"
       >
-        <ChevronLeft :size="16" />
-        Назад
+        <ChevronLeft :size="16" /> Назад
       </Button>
-
-      <h1 class="queue-title">{{ courseTitle }}</h1>
+      <h1 class="queue-title">Очередь проверки</h1>
     </header>
-
-    <section class="conference-banner">
+    <section
+      class="conference-banner"
+      aria-label="Онлайн-защита"
+    >
       <div class="conference-info">
-        <div class="conference-icon-box">
-          <Video :size="20" />
-        </div>
-        <div class="conference-text">
-          <span class="conference-title">Онлайн-конференция</span>
-          <span class="conference-sub">
-            Подключено: {{ connectedStudentsCount }} студентов
-          </span>
-        </div>
+        <div class="conference-icon-box"><Video :size="20" /></div>
+        <span class="conference-title">Онлайн-конференция</span>
       </div>
-
-      <Button
+      <a
         class="join-btn"
-        type="button"
-        label="Войти"
-        @click="handleJoinCall"
-      />
+        href="https://telemost.yandex.ru"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Войти</a
+      >
     </section>
-
-    <section class="queue-section">
-      <span class="stream-label">{{ streamTitle }}</span>
-
-      <ul class="students-list">
+    <section
+      class="queue-section"
+      aria-label="Работы на проверке"
+      :aria-busy="loading"
+    >
+      <div class="queue-toolbar">
+        <div class="queue-filter">
+          <label for="queue-course">Дисциплина</label>
+          <Select
+            v-model="selectedCourseId"
+            aria-label="Дисциплина"
+            input-id="queue-course"
+            :options="courses"
+            option-label="title"
+            option-value="id"
+            :disabled="loading || pageError !== null"
+          />
+        </div>
+        <Button
+          type="button"
+          severity="secondary"
+          variant="outlined"
+          aria-label="Обновить очередь"
+          :disabled="loading"
+          @click="retry"
+          ><RotateCw :size="16"
+        /></Button>
+      </div>
+      <div
+        v-if="loading"
+        class="queue-state"
+        role="status"
+      >
+        <ProgressSpinner
+          class="queue-spinner"
+          aria-hidden="true"
+        />
+        Загрузка очереди…
+      </div>
+      <Message
+        v-else-if="pageError !== null"
+        severity="error"
+      >
+        Не удалось загрузить очередь: {{ pageError }}
+        <Button
+          label="Повторить загрузку"
+          type="button"
+          severity="secondary"
+          @click="retry"
+        />
+      </Message>
+      <p
+        v-else-if="filteredQueue.length === 0"
+        class="queue-state"
+        role="status"
+      >
+        {{
+          queue.length === 0
+            ? 'Нет работ на проверке'
+            : 'По выбранной дисциплине нет работ на проверке'
+        }}
+      </p>
+      <ul
+        v-else
+        class="students-list"
+      >
         <li
-          v-for="studentItem in students"
-          :key="studentItem.id"
-          class="student-item"
-          @click="handleOpenStudentGrading(studentItem)"
+          v-for="item in filteredQueue"
+          :key="item.id"
         >
-          <div class="student-info">
-            <span class="student-name">{{ studentItem.name }}</span>
-            <span class="student-meta">
-              {{
-                studentItem.status === 'done'
-                  ? `СДАНО · ЛР ${studentItem.labNumber} · Вариант ${studentItem.variant}`
-                  : `В ОЖИДАНИИ · ЛР ${studentItem.labNumber} · Вариант ${studentItem.variant}`
-              }}
-            </span>
-          </div>
-
-          <div class="student-action">
-            <Tag
-              v-if="studentItem.grade"
-              class="grade-badge"
-              :value="studentItem.grade"
-            />
+          <RouterLink
+            class="student-item"
+            :to="{ name: 'grading', params: { attemptId: item.id } }"
+          >
+            <div class="student-info">
+              <span class="student-name">{{ item.studentName }}</span>
+              <span class="student-meta"
+                >{{ item.studentGroup }} · {{ item.courseTitle }}</span
+              >
+              <span class="student-meta"
+                >ЛР {{ item.labNumber }} · {{ item.labTitle }}</span
+              >
+              <time
+                class="student-meta"
+                :datetime="item.submittedAt"
+                >Сдано {{ formatDateTime(item.submittedAt) }}</time
+              >
+            </div>
             <ChevronRight
-              v-else
               :size="20"
               class="arrow-icon"
+              aria-hidden="true"
             />
-          </div>
+          </RouterLink>
         </li>
       </ul>
     </section>
@@ -219,20 +233,9 @@ const handleGoBack = (): void => {
   background-color: rgb(255 255 255 / 15%);
 }
 
-.conference-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
 .conference-title {
   font-size: var(--font-size-md);
   font-weight: 700;
-}
-
-.conference-sub {
-  color: rgb(255 255 255 / 80%);
-  font-size: var(--font-size-xs);
 }
 
 .join-btn {
@@ -243,6 +246,7 @@ const handleGoBack = (): void => {
   color: var(--color-text);
   font-size: var(--font-size-md);
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   transition: opacity 0.15s ease;
 }
@@ -256,14 +260,6 @@ const handleGoBack = (): void => {
   flex-direction: column;
   gap: 0.75rem;
   max-width: 53.75rem;
-}
-
-.stream-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .students-list {
@@ -283,19 +279,54 @@ const handleGoBack = (): void => {
   border: 1px solid var(--color-border);
   border-radius: 1rem;
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 0.15s ease;
+  box-shadow: var(--shadow-card);
 }
 
 .student-item:hover {
   border-color: var(--color-accent);
 }
 
+.student-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0.125rem;
+}
+
+.queue-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+}
+
+.queue-filter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.queue-state {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.queue-spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .student-info {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .student-name {
@@ -309,21 +340,17 @@ const handleGoBack = (): void => {
   font-size: var(--font-size-xs);
 }
 
-.student-action {
-  display: flex;
-  align-items: center;
-}
-
-.grade-badge {
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.5rem;
-  background-color: var(--color-muted-surface);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-}
-
 .arrow-icon {
   color: var(--color-text-secondary);
+}
+
+@media (width <= 48rem) {
+  .queue-page {
+    padding: var(--page-offset-top) 1.25rem 1.25rem;
+  }
+
+  .queue-title {
+    font-size: var(--font-size-4xl);
+  }
 }
 </style>

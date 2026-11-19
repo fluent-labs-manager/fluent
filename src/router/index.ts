@@ -77,9 +77,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AccountPage.vue'),
       },
       {
-        path: 'grading',
+        path: 'grading/:attemptId?',
         name: 'grading',
         component: () => import('@/views/TeacherGradingPage.vue'),
+        props: (route) => ({
+          attemptId:
+            route.params.attemptId === '' ||
+            route.params.attemptId === undefined
+              ? null
+              : Number(route.params.attemptId),
+        }),
         meta: { roles: [UserRole.Teacher] },
       },
       {
