@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 
 import { RotateCw } from '@lucide/vue';
 import Button from 'primevue/button';
@@ -19,6 +19,8 @@ import { useTaughtCourses } from '@/composables/useTaughtCourses.ts';
 import type { BarsSection } from '@/types/BarsSection.ts';
 import { focusWorkChip } from '@/utils/WorkChipFocus.ts';
 
+const props = defineProps<{ initialCourseId?: number | null }>();
+
 const {
   courses,
   isLoading: areCoursesLoading,
@@ -30,6 +32,16 @@ const {
 // ведомость не той дисциплины
 const courseId = ref<number | null>(null);
 const courseLabelId = useId();
+watch(
+  [(): number | null | undefined => props.initialCourseId, courses],
+  ([id, available]): void => {
+    const selected = available.find((course) => course.id === id);
+    if (selected !== undefined) {
+      courseId.value = selected.id;
+    }
+  },
+  { immediate: true },
+);
 
 const { gradebook, isLoading, error, reload } = useCourseGradebook(courseId);
 
