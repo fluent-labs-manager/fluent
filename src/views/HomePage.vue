@@ -84,9 +84,6 @@ function retry(): void {
 <template>
   <main class="home-page">
     <header class="home-page__header">
-      <p class="home-page__eyebrow">
-        {{ userStore.user?.name }} {{ userStore.user?.group }}
-      </p>
       <h1>
         {{
           userStore.user === null
@@ -294,28 +291,17 @@ function retry(): void {
   flex-direction: column;
   gap: 1.5rem;
   min-height: 100%;
-  padding: calc(var(--page-offset-top) + 2.5rem) 3.125rem 2.5rem;
-  background: var(--color-page-bg-soft);
+  padding: var(--page-offset-top) 2.5rem 2.5rem;
 }
 
 .home-page__header {
-  display: grid;
-  gap: 1rem;
-  margin-bottom: 0.125rem;
+  margin-bottom: calc(var(--page-header-gap) - 1.5rem);
 }
 
 .home-page h1 {
   margin: 0;
   font-size: var(--font-size-5xl);
   line-height: var(--page-title-line-height);
-}
-
-.home-page__eyebrow {
-  margin: 0;
-  color: var(--color-accent);
-  font-size: var(--font-size-md);
-  font-weight: 700;
-  text-transform: uppercase;
 }
 
 .home-page__stats,

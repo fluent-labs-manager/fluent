@@ -143,19 +143,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <aside
-    class="app-sidebar"
-    :class="{ 'app-sidebar--home': route.name === 'home' }"
-  >
-    <div>
-      <span class="app-sidebar__logo">Fluent</span>
-      <p
-        v-if="route.name === 'home'"
-        class="app-sidebar__subtitle"
-      >
-        Лабораторная экосистема
-      </p>
-    </div>
+  <aside class="app-sidebar">
+    <span class="app-sidebar__logo">Fluent</span>
 
     <nav class="app-sidebar__nav">
       <template
@@ -319,20 +308,6 @@ onUnmounted(() => {
   padding: var(--page-offset-top) 1.5rem 1.75rem;
   border-right: 1px solid var(--color-border);
   background-color: var(--color-sidebar);
-}
-
-.app-sidebar--home {
-  gap: 2rem;
-  width: 17.25rem;
-  padding-top: calc(var(--page-offset-top) + 2.5rem);
-  flex-shrink: 0;
-}
-
-.app-sidebar__subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
 }
 
 /* высота строки совпадает с заголовком страницы, чтобы логотип стоял с ним на одном уровне */
