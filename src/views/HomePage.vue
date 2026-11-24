@@ -4,12 +4,11 @@ import { ChevronRight } from '@lucide/vue';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
+import HomeStatCard from '@/components/HomeStatCard.vue';
+import HomeDeadlineItem from '@/components/HomeDeadlineItem.vue';
 import SemesterProgress from '@/components/SemesterProgress.vue';
 import { useHomeSummary } from '@/composables/useHomeSummary.ts';
 import { useUserStore } from '@/stores/user.ts';
-import { getDeadlineState } from '@/utils/DeadlineState.ts';
-import { formatDateTime } from '@/utils/DateFormatter.ts';
-import { AttemptResult } from '@/types/AttemptResult.ts';
 import { formatGrade } from '@/utils/GradeFormatter.ts';
 import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 
@@ -58,13 +57,13 @@ const stats = computed(() => [
     label: 'Дедлайны (7 дн)',
     value: dueSoon.value,
     note: 'Работ на ближайшую неделю',
-    tone: 'urgent',
+    tone: 'urgent' as const,
   },
   {
     label: 'Выполнено лабораторных',
     value: `${String(completed.value)} из ${String(total.value)}`,
     note: `${formatPercent(getPercent(completed.value, total.value))} общего плана`,
-    tone: 'success',
+    tone: 'success' as const,
   },
   {
     label: 'На проверке',
@@ -231,17 +230,11 @@ function retry(): void {
         class="home-page__stats"
         aria-label="Учебная статистика"
       >
-        <article
+        <HomeStatCard
           v-for="stat in stats"
           :key="stat.label"
-          class="home-page__card"
-        >
-          <h3>{{ stat.label }}</h3>
-          <strong :class="stat.tone ? `home-page__${stat.tone}` : undefined">{{
-            stat.value
-          }}</strong>
-          <p class="home-page__note">{{ stat.note }}</p>
-        </article>
+          v-bind="stat"
+        />
       </section>
       <section
         class="home-page__column"
@@ -262,41 +255,12 @@ function retry(): void {
         >
           Ничего не ждёт — все работы сданы.
         </p>
-        <RouterLink
-          v-for="{ course, lab, attempts } in deadlines"
-          :key="lab.id"
-          class="home-page__row"
-          :to="{
-            name: 'lab-submission',
-            params: { courseId: course.id, labId: lab.id },
-          }"
-        >
-          <span
-            class="home-page__deadline"
-            :class="{
-              'home-page__urgent':
-                getDeadlineState(lab.deadline, now) !== 'normal',
-            }"
-          >
-            {{
-              getDeadlineState(lab.deadline, now) === 'overdue'
-                ? 'Срок истёк'
-                : 'До'
-            }}
-            {{ formatDateTime(lab.deadline) }}
-          </span>
-          <div class="home-page__work">
-            <h2>{{ course.title }}</h2>
-            <p class="home-page__note">
-              ЛР №{{ lab.number }} · {{ lab.title }}
-            </p>
-          </div>
-          <span class="home-page__badge">{{
-            attempts[attempts.length - 1]?.result === AttemptResult.Rejected
-              ? 'Доработка'
-              : 'Лабораторная'
-          }}</span>
-        </RouterLink>
+        <HomeDeadlineItem
+          v-for="submission in deadlines"
+          :key="submission.lab.id"
+          :submission="submission"
+          :now="now"
+        />
         <RouterLink
           v-for="{ course, lab } in pending"
           :key="lab.id"
