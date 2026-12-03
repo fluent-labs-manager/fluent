@@ -5,7 +5,7 @@ import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
 import HomeStatCard from '@/components/HomeStatCard.vue';
-import HomeDeadlineItem from '@/components/HomeDeadlineItem.vue';
+import HomeScheduleItem from '@/components/HomeScheduleItem.vue';
 import SemesterProgress from '@/components/SemesterProgress.vue';
 import { useHomeSummary } from '@/composables/useHomeSummary.ts';
 import { useUserStore } from '@/stores/user.ts';
@@ -15,11 +15,9 @@ import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 const userStore = useUserStore();
 void userStore.loadUser();
 const {
-  now,
   semester,
   courses,
   queue,
-  deadlines,
   pending,
   returned,
   dueSoon,
@@ -87,7 +85,7 @@ function retry(): void {
       <h1>
         {{
           userStore.user === null
-            ? 'Главная'
+            ? ''
             : isTeacher
               ? 'Текущий семестр'
               : 'Панель учебы'
@@ -235,46 +233,29 @@ function retry(): void {
       </section>
       <section
         class="home-page__column"
-        aria-labelledby="deadlines-title"
+        aria-labelledby="schedule-title"
       >
         <div class="home-page__heading">
           <h2
-            id="deadlines-title"
+            id="schedule-title"
             class="home-page__section-title"
           >
-            Ближайшие дедлайны
+            Сегодня, 20 октября
           </h2>
           <RouterLink :to="{ name: 'courses' }">Дисциплины</RouterLink>
         </div>
-        <p
-          v-if="deadlines.length === 0 && pending.length === 0"
-          class="home-page__empty"
-        >
-          Ничего не ждёт — все работы сданы.
-        </p>
-        <HomeDeadlineItem
-          v-for="submission in deadlines"
-          :key="submission.lab.id"
-          :submission="submission"
-          :now="now"
+        <HomeScheduleItem
+          time="10:00 — 11:30"
+          title="Веб программирование"
+          room="Аудитория 3210"
+          type="Лекция"
         />
-        <RouterLink
-          v-for="{ course, lab } in pending"
-          :key="lab.id"
-          class="home-page__row"
-          :to="{
-            name: 'lab-submission',
-            params: { courseId: course.id, labId: lab.id },
-          }"
-        >
-          <div class="home-page__work">
-            <h2>{{ course.title }}</h2>
-            <p class="home-page__note">
-              ЛР №{{ lab.number }} · {{ lab.title }}
-            </p>
-          </div>
-          <span class="home-page__badge">На проверке</span>
-        </RouterLink>
+        <HomeScheduleItem
+          time="11:40 — 13:10"
+          title="Нейроинформатика"
+          room="Компьютерный класс 2428"
+          type="Рубежная работа"
+        />
       </section>
       <SemesterProgress
         v-if="semester && total > 0"
@@ -299,6 +280,7 @@ function retry(): void {
 }
 
 .home-page h1 {
+  min-height: var(--page-title-line-height);
   margin: 0;
   font-size: var(--font-size-5xl);
   line-height: var(--page-title-line-height);
