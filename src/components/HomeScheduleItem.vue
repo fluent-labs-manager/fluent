@@ -40,6 +40,8 @@ const props = defineProps<{
 
 .home-schedule-item__info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .home-schedule-item__title {
@@ -80,5 +82,26 @@ const props = defineProps<{
   border-radius: 50%;
   background-color: var(--color-accent);
   flex-shrink: 0;
+}
+
+@media (width <= 600px) {
+  .home-schedule-item {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .home-schedule-item__time {
+    flex-basis: 100%;
+  }
+
+  .home-schedule-item__info {
+    flex-basis: 100%;
+  }
+
+  .home-schedule-item__type {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

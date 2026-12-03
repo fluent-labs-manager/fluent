@@ -201,7 +201,7 @@ function retry(): void {
           v-for="item in queue"
           :key="item.id"
           class="home-page__row"
-          :to="{ name: 'score-builder', query: { course: item.courseId } }"
+          :to="{ name: 'grading', query: { review: item.id } }"
         >
           <div>
             <h2>{{ item.studentName }} · ЛР №{{ item.labNumber }}</h2>
@@ -299,6 +299,7 @@ function retry(): void {
 }
 
 .home-page__card {
+  min-width: 0;
   padding: 1.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -334,11 +335,30 @@ function retry(): void {
 }
 
 .home-page__course-stats .home-page__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 7.5rem;
   padding: 1rem;
+}
+
+.home-page__course-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-page__course-stats h3 {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.home-page__course-stats strong {
+  margin-top: auto;
 }
 
 .home-page__teacher {
   display: grid;
+  align-items: start;
   gap: 1.5rem;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
 }
@@ -404,6 +424,7 @@ function retry(): void {
 .home-page__teacher .home-page__row > div {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .home-page__teacher .home-page__row h2 {
@@ -504,6 +525,16 @@ function retry(): void {
 
   .home-page strong {
     font-size: var(--font-size-3xl);
+  }
+}
+
+@media (width <= 480px) {
+  .home-page__course-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-page__teacher .home-page__badge {
+    flex-shrink: 1;
   }
 }
 </style>

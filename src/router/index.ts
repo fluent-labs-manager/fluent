@@ -81,6 +81,12 @@ const routes: RouteRecordRaw[] = [
         path: 'grading',
         name: 'grading',
         component: () => import('@/views/TeacherGradingPage.vue'),
+        props: (route) => ({
+          reviewId:
+            route.query.review === undefined
+              ? null
+              : (parseLabId(route.query.review) ?? -1),
+        }),
         meta: { roles: [UserRole.Teacher] },
       },
       {
