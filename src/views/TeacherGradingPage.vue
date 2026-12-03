@@ -1,17 +1,39 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ChevronLeft, Code, FileText, Trash2 } from '@lucide/vue';
+import { getReviewQueueStub } from '@/api/labs/LabsApi.ts';
+import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
+import { ApiRequestError } from '@/utils/ApiResolver.ts';
+
+const props = withDefaults(defineProps<{ reviewId?: number | null }>(), {
+  reviewId: null,
+});
+const selectedReview = ref<ReviewQueueItem | null>(null);
+const isLoading = ref(false);
+const loadError = ref<string | null>(null);
 
 const router = useRouter();
 
-const student = ref({
+const demoStudent = {
   name: 'Горелова Ульяна',
   group: 'P3322',
   variant: 42,
   labNumber: 3,
   fileName: 'myau.py',
-});
+};
+
+const student = computed(() =>
+  props.reviewId === null
+    ? demoStudent
+    : {
+        name: selectedReview.value?.studentName ?? '',
+        group: selectedReview.value?.studentGroup ?? '',
+        labNumber: selectedReview.value?.labNumber ?? 0,
+        variant: null,
+        fileName: null,
+      },
+);
 
 const questions = ref<string[]>([
   'Объясните выбор каскадного удаления для таблицы OrderDetails.',
@@ -22,6 +44,51 @@ const feedbackComment = ref('');
 const grade = ref<number | ''>(0);
 const maxGrade = 10;
 const gradeError = ref('');
+
+watch(
+  () => props.reviewId,
+  async (id, _previousId, onCleanup) => {
+    const request = new AbortController();
+    onCleanup(() => {
+      request.abort();
+    });
+    selectedReview.value = null;
+    loadError.value = null;
+    questions.value =
+      id === null
+        ? ['Объясните выбор каскадного удаления для таблицы OrderDetails.']
+        : [''];
+    feedbackComment.value = '';
+    grade.value = 0;
+    gradeError.value = '';
+    isLoading.value = id !== null;
+    if (id === null) {
+      return;
+    }
+    try {
+      const queue = await getReviewQueueStub();
+      if (request.signal.aborted) {
+        return;
+      }
+      selectedReview.value = queue.find((item) => item.id === id) ?? null;
+      if (selectedReview.value === null) {
+        loadError.value = 'Работа не найдена в очереди.';
+      }
+    } catch (error: unknown) {
+      if (!request.signal.aborted) {
+        loadError.value =
+          error instanceof ApiRequestError
+            ? error.message
+            : 'Не удалось загрузить работу';
+      }
+    } finally {
+      if (!request.signal.aborted) {
+        isLoading.value = false;
+      }
+    }
+  },
+  { immediate: true },
+);
 
 const handleGoBack = (): void => {
   void router.push({ name: 'review-queue' });
@@ -72,12 +139,30 @@ const handleSaveGrade = (): void => {
       <h1 class="page-title">Оценивание</h1>
     </header>
 
-    <div class="grading-workspace">
+    <p
+      v-if="isLoading"
+      role="status"
+    >
+      Загрузка работы…
+    </p>
+    <p
+      v-else-if="loadError"
+      role="alert"
+    >
+      {{ loadError }}
+    </p>
+    <div
+      v-else
+      class="grading-workspace"
+    >
       <section class="column-student">
         <article class="card student-card">
           <div class="student-header">
             <span class="badge">
-              {{ student.group }} • ВАРИАНТ {{ student.variant }}
+              {{ student.group
+              }}<template v-if="student.variant !== null">
+                • ВАРИАНТ {{ student.variant }}</template
+              >
             </span>
             <span class="lab-number"
               >Лабораторная №{{ student.labNumber }}</span
@@ -86,7 +171,18 @@ const handleSaveGrade = (): void => {
 
           <h2 class="student-name">{{ student.name }}</h2>
 
-          <div class="file-chip">
+          <div
+            v-if="selectedReview"
+            class="submission-details"
+          >
+            <p>{{ selectedReview.courseTitle }}</p>
+            <p>{{ selectedReview.labTitle }}</p>
+          </div>
+
+          <div
+            v-if="student.fileName"
+            class="file-chip"
+          >
             <Code
               :size="17"
               class="file-icon"
@@ -95,7 +191,10 @@ const handleSaveGrade = (): void => {
           </div>
         </article>
 
-        <div class="review-actions">
+        <div
+          v-if="student.fileName"
+          class="review-actions"
+        >
           <button
             class="action-outline-btn"
             type="button"
@@ -300,6 +399,15 @@ const handleSaveGrade = (): void => {
   color: var(--color-text);
   font-size: 1.4375rem;
   font-weight: 700;
+}
+
+.submission-details {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.submission-details p {
+  margin: 0.25rem 0 0;
 }
 
 .file-chip {

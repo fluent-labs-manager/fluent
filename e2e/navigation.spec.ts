@@ -2,12 +2,41 @@ import { test, expect } from '@playwright/test';
 
 import { courseCard, menuLink } from './helpers.ts';
 
+test('с главной преподавателя открывает оценивание выбранной работы и сохраняет выбор после перезагрузки', async ({
+  page,
+}) => {
+  await page.goto('/?role=teacher');
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Иван Иванов · ЛР №2/ })
+    .click();
+  await expect(page).toHaveURL('/grading?review=2');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Оценивание',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Иван Иванов' }),
+  ).toBeVisible();
+  await expect(page.getByText('Лабораторная №2')).toBeVisible();
+  await expect(
+    page.getByText('Создание интерфейсов', { exact: true }),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Иван Иванов' }),
+  ).toBeVisible();
+  await expect(page.getByText('Лабораторная №2')).toBeVisible();
+});
+
 test.describe('навигация по боковому меню', () => {
   test('ведёт с главной на дисциплины и обратно, отмечая текущий раздел', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Главная');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Панель учебы',
+    );
     await expect(menuLink(page, 'Главная')).toHaveAttribute(
       'aria-current',
       'page',
@@ -26,7 +55,9 @@ test.describe('навигация по боковому меню', () => {
 
     await menuLink(page, 'Главная').click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Главная');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Панель учебы',
+    );
   });
 
   test('проходит по всем трём страницам и возвращается на главную со страницы курса', async ({
@@ -43,7 +74,9 @@ test.describe('навигация по боковому меню', () => {
 
     await menuLink(page, 'Главная').click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Главная');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Панель учебы',
+    );
   });
 
   test('показывает пользователя в меню на любой странице', async ({ page }) => {

@@ -102,7 +102,9 @@ test.describe('личный кабинет преподавателя (?role=tea
     await page.goto('/courses?role=teacher');
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Главная');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Текущий семестр',
+    );
   });
 });
 

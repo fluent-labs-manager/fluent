@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ClipboardCheck,
   House,
-  LayoutGrid,
   Menu,
   Shuffle,
   Sparkles,
@@ -39,7 +38,7 @@ const studentNavItems: NavItem[] = [
 // у преподавателя свои разделы и нет страницы «Дисциплины».
 // Пункты без страниц неактивны, как «События» у студента
 const teacherNavItems: NavItem[] = [
-  { label: 'Главная', icon: LayoutGrid, to: { name: 'home' } },
+  { label: 'Главная', icon: House, to: { name: 'home' } },
   { label: 'Варианты', icon: Shuffle },
   { label: 'ИИ-предфильтр', icon: Sparkles },
   { label: 'Очереди', icon: Users, to: { name: 'review-queue' } },

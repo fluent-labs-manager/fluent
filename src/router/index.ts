@@ -59,6 +59,7 @@ const routes: RouteRecordRaw[] = [
         path: 'score-builder',
         name: 'score-builder',
         component: () => import('@/views/ScoreBuilderPage.vue'),
+        props: (route) => ({ initialCourseId: parseLabId(route.query.course) }),
         meta: { roles: [UserRole.Teacher] },
       },
       {
@@ -80,6 +81,12 @@ const routes: RouteRecordRaw[] = [
         path: 'grading',
         name: 'grading',
         component: () => import('@/views/TeacherGradingPage.vue'),
+        props: (route) => ({
+          reviewId:
+            route.query.review === undefined
+              ? null
+              : (parseLabId(route.query.review) ?? -1),
+        }),
         meta: { roles: [UserRole.Teacher] },
       },
       {
