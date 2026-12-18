@@ -4,7 +4,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import App from '../App.vue';
 import router from '@/router/index.ts';
 import { getAccountProfileStub } from '@/api/account/AccountApi.ts';
-import { getCourseLabsStub, getLabSubmissionStub } from '@/api/labs/LabsApi.ts';
+import { getTaughtCoursesStub } from '@/api/teaching/TeachingApi.ts';
+import {
+  getCourseLabsStub,
+  getLabSubmissionStub,
+  getReviewQueueStub,
+} from '@/api/labs/LabsApi.ts';
 import { getSemestersStub } from '@/api/semesters/SemestersApi.ts';
 import { getCurrentUserStub } from '@/api/users/UsersApi.ts';
 import {
@@ -14,6 +19,7 @@ import {
   studentFixture,
   studentProfileFixture,
   teacherFixture,
+  taughtCoursesFixture,
   teacherProfileFixture,
 } from './fixtures.ts';
 
@@ -24,6 +30,11 @@ vi.mock('@/api/account/AccountApi.ts', () => ({
 vi.mock('@/api/labs/LabsApi.ts', () => ({
   getCourseLabsStub: vi.fn(),
   getLabSubmissionStub: vi.fn(),
+  getReviewQueueStub: vi.fn(),
+}));
+
+vi.mock('@/api/teaching/TeachingApi.ts', () => ({
+  getTaughtCoursesStub: vi.fn(),
 }));
 
 vi.mock('@/api/semesters/SemestersApi.ts', () => ({
@@ -60,6 +71,10 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
 
 describe('App', () => {
   beforeEach(() => {
+    vi.mocked(getTaughtCoursesStub).mockResolvedValue(
+      structuredClone(taughtCoursesFixture),
+    );
+    vi.mocked(getReviewQueueStub).mockResolvedValue([]);
     vi.mocked(getSemestersStub).mockResolvedValue(
       structuredClone(semestersFixture),
     );
@@ -80,7 +95,7 @@ describe('App', () => {
   it('на корневом адресе отображает главную страницу с боковым меню', async () => {
     const wrapper = await mountAt('/');
     expect(wrapper.find('.app-sidebar').exists()).toBe(true);
-    expect(wrapper.find('h1').text()).toBe('Главная');
+    expect(wrapper.find('h1').text()).toBe('Панель учебы');
     expect(wrapper.find('.app-sidebar__user-name').text()).toBe(
       studentFixture.name,
     );
@@ -195,7 +210,7 @@ describe('App', () => {
       const wrapper = await mountAt('/courses');
 
       expect(router.currentRoute.value.name).toBe('home');
-      expect(wrapper.find('h1').text()).toBe('Главная');
+      expect(wrapper.find('h1').text()).toBe('Текущий семестр');
     });
 
     it('преподавателя по прямой ссылке на страницу дисциплины уводит на главную', async () => {
@@ -267,7 +282,7 @@ describe('App', () => {
       const wrapper = await mountAt('/score-builder');
 
       expect(router.currentRoute.value.name).toBe('home');
-      expect(wrapper.find('h1').text()).toBe('Главная');
+      expect(wrapper.find('h1').text()).toBe('Панель учебы');
     });
 
     it('не пускает студента при переходе внутри приложения', async () => {

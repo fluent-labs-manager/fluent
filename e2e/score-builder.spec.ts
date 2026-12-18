@@ -9,6 +9,23 @@ async function chooseCourse(page: Page, title: string): Promise<void> {
 }
 
 test.describe('конструктор баллов', () => {
+  test('с главной преподавателя открывает выбранную дисциплину', async ({
+    page,
+  }) => {
+    await page.goto('/?role=teacher');
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /Разработка веб-приложений/ })
+      .first()
+      .click();
+
+    await expect(page).toHaveURL('/score-builder?course=1');
+    await expect(
+      page.getByRole('combobox', { name: 'Дисциплина' }),
+    ).toContainText('Разработка веб-приложений');
+    await expect(page.getByRole('checkbox', { name: /P3322/ })).toBeChecked();
+  });
+
   test('преподаватель открывает конструктор из меню', async ({ page }) => {
     await page.goto('/?role=teacher');
 
@@ -28,7 +45,9 @@ test.describe('конструктор баллов', () => {
     await page.goto('/score-builder?role=student');
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Главная');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Панель учебы',
+    );
   });
 });
 
