@@ -59,6 +59,7 @@ const routes: RouteRecordRaw[] = [
         path: 'score-builder',
         name: 'score-builder',
         component: () => import('@/views/ScoreBuilderPage.vue'),
+        props: (route) => ({ initialCourseId: parseLabId(route.query.course) }),
         meta: { roles: [UserRole.Teacher] },
       },
       {

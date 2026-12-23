@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import App from '../App.vue';
 import router from '@/router/index.ts';
 import { getAccountProfileStub } from '@/api/account/AccountApi.ts';
+import { getTaughtCoursesStub } from '@/api/teaching/TeachingApi.ts';
 import {
   getCourseLabsStub,
   getLabSubmissionStub,
@@ -19,6 +20,7 @@ import {
   studentFixture,
   studentProfileFixture,
   teacherFixture,
+  taughtCoursesFixture,
   teacherProfileFixture,
   reviewQueueFixture,
   labReviewFixture,
@@ -35,6 +37,10 @@ vi.mock('@/api/labs/LabsApi.ts', () => ({
   getLabReviewStub: vi.fn(),
   getLabAttemptFileStub: vi.fn(),
   saveLabReviewStub: vi.fn(),
+}));
+
+vi.mock('@/api/teaching/TeachingApi.ts', () => ({
+  getTaughtCoursesStub: vi.fn(),
 }));
 
 vi.mock('@/api/semesters/SemestersApi.ts', () => ({
@@ -77,6 +83,9 @@ describe('App', () => {
     vi.mocked(getLabReviewStub)
       .mockReset()
       .mockResolvedValue(structuredClone(labReviewFixture));
+    vi.mocked(getTaughtCoursesStub).mockResolvedValue(
+      structuredClone(taughtCoursesFixture),
+    );
     vi.mocked(getSemestersStub).mockResolvedValue(
       structuredClone(semestersFixture),
     );
@@ -97,7 +106,7 @@ describe('App', () => {
   it('на корневом адресе отображает главную страницу с боковым меню', async () => {
     const wrapper = await mountAt('/');
     expect(wrapper.find('.app-sidebar').exists()).toBe(true);
-    expect(wrapper.find('h1').text()).toBe('Главная');
+    expect(wrapper.find('h1').text()).toBe('Панель учебы');
     expect(wrapper.find('.app-sidebar__user-name').text()).toBe(
       studentFixture.name,
     );
@@ -212,7 +221,7 @@ describe('App', () => {
       const wrapper = await mountAt('/courses');
 
       expect(router.currentRoute.value.name).toBe('home');
-      expect(wrapper.find('h1').text()).toBe('Главная');
+      expect(wrapper.find('h1').text()).toBe('Текущий семестр');
     });
 
     it('преподавателя по прямой ссылке на страницу дисциплины уводит на главную', async () => {
@@ -309,7 +318,7 @@ describe('App', () => {
       const wrapper = await mountAt('/score-builder');
 
       expect(router.currentRoute.value.name).toBe('home');
-      expect(wrapper.find('h1').text()).toBe('Главная');
+      expect(wrapper.find('h1').text()).toBe('Панель учебы');
     });
 
     it('не пускает студента при переходе внутри приложения', async () => {
