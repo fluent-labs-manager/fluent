@@ -58,7 +58,7 @@ async function mountPage(
 describe('очередь преподавателя', () => {
   it('показывает данные API: студент, группа, дисциплина, работа и дата', async () => {
     const { wrapper } = await mountPage();
-    expect(wrapper.find('h1').text()).toBe('Очередь проверки');
+    expect(wrapper.find('h1').text()).toBe('Очередь проверок');
     expect(wrapper.findAll('.student-item')).toHaveLength(2);
     expect(wrapper.text()).toContain('Тестовый Студент');
     expect(wrapper.text()).toContain('P0000 · Курс А');

@@ -160,3 +160,47 @@ describe('решение преподавателя', () => {
     expect(saveLabReviewStub).toHaveBeenCalledOnce();
   });
 });
+
+describe('вопросы к защите', () => {
+  it.each(['accepted', 'rejected'] as const)(
+    'передаёт вопросы при решении %s',
+    async (action) => {
+      const { form } = setup();
+      form.grade.value = 8;
+      form.comment.value = 'Комментарий';
+      form.questions.value = [
+        '  Объясните решение  ',
+        ' ',
+        'Почему выбран этот подход?',
+      ];
+      await form.save(action);
+      expect(saveLabReviewStub).toHaveBeenCalledWith(
+        501,
+        expect.objectContaining({
+          result: action,
+          questions: ['Объясните решение', 'Почему выбран этот подход?'],
+        }),
+      );
+    },
+  );
+  it('сохраняет вопросы при ошибке, повторяет их отправку и очищает при переходе к другой попытке', async () => {
+    vi.mocked(saveLabReviewStub).mockRejectedValueOnce(
+      new ApiRequestError(503, 'Ошибка'),
+    );
+    const { form, source } = setup();
+    form.grade.value = 5;
+    form.questions.value = ['Вопрос'];
+    await form.save('accepted');
+    expect(form.questions.value).toEqual(['Вопрос']);
+    await form.save('accepted');
+    expect(saveLabReviewStub).toHaveBeenLastCalledWith(
+      501,
+      expect.objectContaining({ questions: ['Вопрос'] }),
+    );
+    source.value = {
+      ...structuredClone(labReviewFixture),
+      attempt: { ...labReviewFixture.attempt, id: 502 },
+    };
+    expect(form.questions.value).toEqual(['']);
+  });
+});

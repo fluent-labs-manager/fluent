@@ -1,3 +1,5 @@
+import type { ReviewHistoryItem } from '@/api/labs/ReviewHistory.dto.ts';
+import { toIsoDateTime } from '@/utils/IsoDateTime.ts';
 import { normalizeSubmissionLinks } from '@/utils/SubmissionLinks.ts';
 import type { Lab } from '@/api/labs/Lab.dto.ts';
 import type { LabAttempt } from '@/api/labs/LabAttempt.dto.ts';
@@ -57,6 +59,7 @@ export interface LabReviewStore {
   ) => StudentLab;
   getReview: (attemptId: number) => LabReview;
   getQueue: () => ReviewQueueItem[];
+  getHistory: () => ReviewHistoryItem[];
   review: (attemptId: number, decision: LabReviewDecision) => LabReview;
 }
 
@@ -343,6 +346,44 @@ export function createLabReviewStore(
       .sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt));
   }
 
+  function getHistory(): ReviewHistoryItem[] {
+    return records
+      .flatMap((record) =>
+        record.attempts.flatMap((attempt) => {
+          if (
+            attempt.result !== AttemptResult.Accepted &&
+            attempt.result !== AttemptResult.Rejected
+          ) {
+            return [];
+          }
+          return [
+            {
+              id: attempt.id,
+              studentId: record.student.id,
+              studentName: record.student.name,
+              studentGroup: record.student.group ?? '',
+              courseId: record.courseId,
+              courseTitle: record.courseTitle,
+              labId: record.lab.id,
+              labNumber: record.lab.number,
+              labTitle: record.lab.title,
+              submittedAt: attempt.submittedAt,
+              attemptNumber: attempt.number,
+              result: attempt.result,
+              grade: attempt.grade ?? null,
+              maxGrade: record.lab.maxGrade,
+              reviewedAt: attempt.reviewedAt ?? null,
+            },
+          ];
+        }),
+      )
+      .sort(
+        (a, b) =>
+          Date.parse(b.reviewedAt ?? b.submittedAt) -
+            Date.parse(a.reviewedAt ?? a.submittedAt) || b.id - a.id,
+      );
+  }
+
   function review(attemptId: number, decision: LabReviewDecision): LabReview {
     const snapshot = getReview(attemptId);
     const record = findLab(
@@ -389,6 +430,10 @@ export function createLabReviewStore(
     } else {
       throw new ApiRequestError(400, 'Для возврата нужен комментарий');
     }
+    latest.questions = (decision.questions ?? [])
+      .map((question) => question.trim())
+      .filter(Boolean);
+    latest.reviewedAt = toIsoDateTime(new Date().toISOString());
     latest.result = decision.result;
     latest.teacherComment = comment;
     return getReview(attemptId);
@@ -405,6 +450,7 @@ export function createLabReviewStore(
     getTaughtCourses,
     submit,
     getQueue,
+    getHistory,
     getReview,
     review,
     snapshot: () => structuredClone(records),

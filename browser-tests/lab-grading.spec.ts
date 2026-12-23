@@ -2,9 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 type LabsApi = typeof import('../src/api/labs/LabsApi.ts');
 
-test('просмотр кода, скачивание, принятие и результат у студента', async ({
-  page,
-}) => {
+test('скачивание, принятие и результат у студента', async ({ page }) => {
   const content =
     '<script>document.body.dataset.executed = "yes"</script>\nprint(42)';
   await page.goto('/courses/1/labs/102?role=student');
@@ -30,17 +28,9 @@ test('просмотр кода, скачивание, принятие и ре�
   await expect(
     page.getByRole('region', { name: 'История сдач' }),
   ).toContainText('Отклонено');
-  await page.getByRole('button', { name: 'Просмотреть файл' }).click();
-  await expect(page.locator('.file-code')).toHaveText(content);
-  expect(
-    await page.evaluate(() => document.body.dataset.executed),
-  ).toBeUndefined();
-  await page.screenshot({
-    path: test.info().outputPath('grading-preview.png'),
-    animations: 'disabled',
-    fullPage: true,
-  });
-  await page.getByRole('button', { name: 'Закрыть просмотр' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Просмотреть файл' }),
+  ).toHaveCount(0);
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Скачать файл', exact: true }).click();
   const downloaded = await downloadPromise;
@@ -133,9 +123,7 @@ test('ошибка сохранения сохраняет форму, повт�
   ).toBeVisible();
   await page.goto('/grading/2021?role=teacher');
   await expect(
-    page.getByText(
-      'Эта попытка уже проверена. Выберите актуальную работу в очереди.',
-    ),
+    page.getByText('Сохранённая проверка', { exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(async () => {
@@ -171,13 +159,13 @@ test('решение из другой вкладки запрещает уст�
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Обновить работу' }).click();
   await expect(
-    page.getByText(
-      'Эта попытка уже проверена. Выберите актуальную работу в очереди.',
-    ),
+    page.getByText('Сохранённая проверка', { exact: true }),
   ).toBeVisible();
 });
 
-test('PDF открывается, ZIP доступен для скачивания', async ({ page }) => {
+test('PDF и ZIP доступны для скачивания без предпросмотра', async ({
+  page,
+}) => {
   await page.goto('/auth');
   const id = await page.evaluate(async () => {
     const path = '/src/api/labs/LabsApi.ts';
@@ -192,13 +180,9 @@ test('PDF открывается, ZIP доступен для скачивани
     return sent.attempts.at(-1)?.id ?? -1;
   });
   await page.goto(`/grading/${String(id)}?role=teacher`);
-  await page.getByRole('button', { name: 'Просмотреть файл' }).click();
-  await expect(page.locator('iframe[title="Отчёт студента"]')).toHaveAttribute(
-    'src',
-    /^blob:/,
-  );
-  await page.getByRole('button', { name: 'Закрыть просмотр' }).click();
-  await expect(page.locator('iframe')).toHaveCount(0);
+  const pdfDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать файл', exact: true }).click();
+  expect((await pdfDownload).suggestedFilename()).toBe('report.pdf');
   await page.getByLabel('Комментарий преподавателя').fill('Нужен архив');
   await page.getByRole('button', { name: 'Вернуть на доработку' }).click();
   await expect(page).toHaveURL(/\/review-queue$/);
@@ -214,10 +198,7 @@ test('PDF открывается, ZIP доступен для скачивани
     return sent.attempts.at(-1)?.id ?? -1;
   });
   await page.goto(`/grading/${String(zipId)}?role=teacher`);
-  await page.getByRole('button', { name: 'Просмотреть файл' }).click();
-  await expect(
-    page.getByText(
-      'Для этого формата предпросмотр недоступен. Скачайте файл, чтобы открыть его.',
-    ),
-  ).toBeVisible();
+  const zipDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать файл', exact: true }).click();
+  expect((await zipDownload).suggestedFilename()).toBe('report.zip');
 });

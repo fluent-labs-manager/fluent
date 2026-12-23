@@ -20,7 +20,7 @@ test('сдача студента появляется в очереди, фил
   ).toBeVisible();
   await page.goto('/review-queue?role=teacher');
   await expect(
-    page.getByRole('heading', { name: 'Очередь проверки' }),
+    page.getByRole('heading', { name: 'Очередь проверок' }),
   ).toBeVisible();
   await expect(page.locator('.student-item')).toHaveCount(2);
   await page.getByRole('combobox', { name: 'Дисциплина' }).click();
@@ -73,13 +73,15 @@ test('прямые ссылки: роль студента, отсутствую
   ]) {
     await page.goto(path);
     await expect(
-      page.getByRole('heading', { name: 'Главная', exact: true }),
+      page.getByRole('heading', { name: 'Панель учебы', exact: true }),
     ).toBeVisible();
     await expect(page.locator('.student-item')).toHaveCount(0);
     await expect(page.locator('.grading-workspace')).toHaveCount(0);
   }
   await page.goto('/grading?role=teacher');
-  await expect(page.getByText('Выберите работу из очереди')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'История проверок' }),
+  ).toBeVisible();
   await page.goto('/grading/999999?role=teacher');
   await expect(page.getByText('Попытка не найдена')).toBeVisible();
   await expect(page.locator('.grading-workspace')).toHaveCount(0);
@@ -94,9 +96,9 @@ test('прямые ссылки: роль студента, отсутствую
   });
   await page.goto('/grading/2021?role=teacher');
   await expect(
-    page.getByText(
-      'Эта попытка уже проверена. Выберите актуальную работу в очереди.',
-    ),
+    page.getByText('Сохранённая проверка', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('.grading-workspace')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Принять с оценкой' }),
+  ).toHaveCount(0);
 });

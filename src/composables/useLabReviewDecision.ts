@@ -9,6 +9,7 @@ export type ReviewAction = LabReviewDecision['result'];
 interface UseLabReviewDecisionResult {
   grade: Ref<number | ''>;
   comment: Ref<string>;
+  questions: Ref<string[]>;
   gradeError: Ref<string | null>;
   commentError: Ref<string | null>;
   error: Ref<string | null>;
@@ -25,6 +26,7 @@ export function useLabReviewDecision(
 ): UseLabReviewDecisionResult {
   const grade = ref<number | ''>('');
   const comment = ref('');
+  const questions = ref<string[]>(['']);
   const gradeError = ref<string | null>(null);
   const commentError = ref<string | null>(null);
   const error = ref<string | null>(null);
@@ -38,6 +40,7 @@ export function useLabReviewDecision(
     generation += 1;
     grade.value = '';
     comment.value = '';
+    questions.value = [''];
     gradeError.value = null;
     commentError.value = null;
     error.value = null;
@@ -93,6 +96,12 @@ export function useLabReviewDecision(
       }
       decision = { result: action, comment: text };
     }
+    const savedQuestions = questions.value
+      .map((question) => question.trim())
+      .filter(Boolean);
+    if (savedQuestions.length > 0) {
+      decision.questions = savedQuestions;
+    }
     const requestGeneration = generation;
     lastAction.value = action;
     isSaving.value = true;
@@ -123,6 +132,7 @@ export function useLabReviewDecision(
   return {
     grade,
     comment,
+    questions,
     gradeError,
     commentError,
     error,

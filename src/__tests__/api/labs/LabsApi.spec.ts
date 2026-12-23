@@ -45,6 +45,9 @@ vi.mock('@/mocks/labReviewRepository.ts', async () => {
               (item) => courseId === undefined || item.courseId === courseId,
             ),
         ),
+      getHistory: (): Promise<
+        import('@/api/labs/ReviewHistory.dto.ts').ReviewHistoryItem[]
+      > => Promise.resolve(store.getHistory()),
       getReview: (attemptId: number): Promise<LabReview> =>
         Promise.resolve(store.getReview(attemptId)),
       review: (

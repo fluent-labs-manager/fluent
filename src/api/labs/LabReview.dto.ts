@@ -12,6 +12,7 @@ export interface LabReview {
   maxGrade: number;
 }
 
-export type LabReviewDecision =
+export type LabReviewDecision = { questions?: string[] } & (
   | { result: 'accepted'; grade: number; comment: string | null }
-  | { result: 'rejected'; comment: string };
+  | { result: 'rejected'; comment: string }
+);

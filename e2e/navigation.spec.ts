@@ -12,7 +12,7 @@ test('с главной преподавателя открывает оцени
     .click();
   await expect(page).toHaveURL('/grading/2021');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Оценивание',
+    'Проверка работы',
   );
   await expect(
     page.getByRole('heading', { name: 'Горелова Ульяна' }),

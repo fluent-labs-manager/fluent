@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
-import { ChevronLeft, ChevronRight, RotateCw, Video } from '@lucide/vue';
+import { RouterLink } from 'vue-router';
+import { ChevronRight, RotateCw } from '@lucide/vue';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
@@ -11,7 +11,6 @@ import { useUserStore } from '@/stores/user.ts';
 import { UserRole } from '@/types/UserRole.ts';
 import { formatDateTime } from '@/utils/DateFormatter.ts';
 
-const router = useRouter();
 const userStore = useUserStore();
 const enabled = computed(() => userStore.user?.role === UserRole.Teacher);
 const {
@@ -41,32 +40,7 @@ function retry(): void {
 
 <template>
   <main class="queue-page">
-    <header class="queue-header">
-      <Button
-        class="back-btn"
-        type="button"
-        @click="router.push({ name: 'home' })"
-      >
-        <ChevronLeft :size="16" /> Назад
-      </Button>
-      <h1 class="queue-title">Очередь проверки</h1>
-    </header>
-    <section
-      class="conference-banner"
-      aria-label="Онлайн-защита"
-    >
-      <div class="conference-info">
-        <div class="conference-icon-box"><Video :size="20" /></div>
-        <span class="conference-title">Онлайн-конференция</span>
-      </div>
-      <a
-        class="join-btn"
-        href="https://telemost.yandex.ru"
-        target="_blank"
-        rel="noopener noreferrer"
-        >Войти</a
-      >
-    </section>
+    <h1 class="queue-title">Очередь проверок</h1>
     <section
       class="queue-section"
       aria-label="Работы на проверке"
@@ -175,84 +149,12 @@ function retry(): void {
   padding: var(--page-offset-top) 2.5rem 2.5rem;
 }
 
-.queue-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-  padding: 0;
-  border: none;
-  background-color: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-md);
-  cursor: pointer;
-}
-
-.back-btn:hover {
-  color: var(--color-text);
-}
-
 .queue-title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-5xl);
   font-weight: 700;
   line-height: var(--page-title-line-height);
-}
-
-.conference-banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  max-width: 53.75rem;
-  padding: 1rem 1.25rem;
-  border-radius: 1rem;
-  background-color: var(--color-accent);
-  color: #fff;
-}
-
-.conference-info {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.conference-icon-box {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  background-color: rgb(255 255 255 / 15%);
-}
-
-.conference-title {
-  font-size: var(--font-size-md);
-  font-weight: 700;
-}
-
-.join-btn {
-  padding: 0.625rem 1.5rem;
-  border: none;
-  border-radius: 0.75rem;
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--font-size-md);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-
-.join-btn:hover {
-  opacity: 0.9;
 }
 
 .queue-section {

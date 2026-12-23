@@ -9,6 +9,7 @@ import {
   getCourseLabsStub,
   getLabSubmissionStub,
   getReviewQueueStub,
+  getReviewHistoryStub,
   getLabReviewStub,
 } from '@/api/labs/LabsApi.ts';
 import { getSemestersStub } from '@/api/semesters/SemestersApi.ts';
@@ -34,6 +35,7 @@ vi.mock('@/api/labs/LabsApi.ts', () => ({
   getCourseLabsStub: vi.fn(),
   getLabSubmissionStub: vi.fn(),
   getReviewQueueStub: vi.fn(),
+  getReviewHistoryStub: vi.fn(),
   getLabReviewStub: vi.fn(),
   getLabAttemptFileStub: vi.fn(),
   saveLabReviewStub: vi.fn(),
@@ -77,6 +79,7 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
 
 describe('App', () => {
   beforeEach(() => {
+    vi.mocked(getReviewHistoryStub).mockReset().mockResolvedValue([]);
     vi.mocked(getReviewQueueStub)
       .mockReset()
       .mockResolvedValue(structuredClone(reviewQueueFixture));
@@ -187,7 +190,12 @@ describe('App', () => {
       const wrapper = await mountAt('/');
 
       expect(menuOf(wrapper)).toEqual({
-        links: ['Главная', 'Очереди', 'Конструктор баллов', 'Оценивание'],
+        links: [
+          'Главная',
+          'Очередь проверок',
+          'История проверок',
+          'Конструктор баллов',
+        ],
         inactive: ['Варианты', 'ИИ-предфильтр'],
       });
       expect(wrapper.find('.app-sidebar__user-group').text()).toBe(
@@ -269,12 +277,13 @@ describe('App', () => {
 
   // конструктор баллов доступен только преподавателю
   describe('доступ к проверке работ', () => {
-    it.each(['/review-queue', '/grading/501'])(
+    it.each(['/review-queue', '/grading', '/grading/501'])(
       'студента по прямой ссылке %s уводит на главную без загрузки очереди и попытки',
       async (path) => {
         await mountAt(path);
         expect(router.currentRoute.value.name).toBe('home');
         expect(getReviewQueueStub).not.toHaveBeenCalled();
+        expect(getReviewHistoryStub).not.toHaveBeenCalled();
         expect(getLabReviewStub).not.toHaveBeenCalled();
       },
     );
@@ -284,7 +293,7 @@ describe('App', () => {
         structuredClone(teacherFixture),
       );
       const wrapper = await mountAt('/review-queue');
-      expect(wrapper.find('h1').text()).toBe('Очередь проверки');
+      expect(wrapper.find('h1').text()).toBe('Очередь проверок');
       expect(getReviewQueueStub).toHaveBeenCalledOnce();
       await router.push('/grading/501');
       await flushPromises();

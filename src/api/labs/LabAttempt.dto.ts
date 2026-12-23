@@ -15,4 +15,6 @@ export interface LabAttempt {
   result: AttemptResult;
   // сохраняется у принятой попытки, в том числе после следующих пересдач
   grade?: number;
+  reviewedAt?: IsoDateTime;
+  questions?: string[];
 }

@@ -181,3 +181,13 @@ export async function withdrawLabAttemptStub(
   await reviewRequestDelay();
   return labReviewRepository.withdraw(courseId, labId, attemptId);
 }
+
+export async function getReviewHistoryStub(): Promise<
+  import('@/api/labs/ReviewHistory.dto.ts').ReviewHistoryItem[]
+> {
+  await reviewRequestDelay();
+  if (getMockMode() === 'empty') {
+    return [];
+  }
+  return labReviewRepository.getHistory();
+}

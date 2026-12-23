@@ -55,6 +55,7 @@ afterEach(() => {
 async function mountPage(
   attemptId: number | null = 501,
   student = false,
+  fromHistory = false,
 ): Promise<ReturnType<typeof mount>> {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -62,7 +63,7 @@ async function mountPage(
     student ? studentFixture : teacherFixture,
   );
   const wrapper = mount(TeacherGradingPage, {
-    props: { attemptId },
+    props: { attemptId, fromHistory },
     global: { plugins: [pinia] },
   });
   mounted.push(wrapper);
@@ -71,6 +72,17 @@ async function mountPage(
 }
 
 describe('выбранная попытка', () => {
+  it('возвращает в историю ещё до загрузки попытки', async () => {
+    vi.mocked(getLabReviewStub).mockReturnValueOnce(
+      new Promise(() => undefined),
+    );
+    const wrapper = await mountPage(501, false, true);
+    expect(wrapper.find('.grading-spinner').exists()).toBe(true);
+    const back = wrapper.get('.back-btn');
+    expect(back.text()).toBe('Назад в историю');
+    await back.trigger('click');
+    expect(push).toHaveBeenCalledWith({ name: 'grading-history' });
+  });
   it('загружает именно выбранную попытку и её студента и максимум', async () => {
     const wrapper = await mountPage();
     expect(getLabReviewStub).toHaveBeenCalledWith(501);
@@ -103,8 +115,10 @@ describe('выбранная попытка', () => {
     data.attempt.result = 'accepted';
     vi.mocked(getLabReviewStub).mockResolvedValue(data);
     const wrapper = await mountPage();
-    expect(wrapper.text()).toContain('Эта попытка уже проверена');
-    expect(wrapper.find('.grading-workspace').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Сохранённая проверка');
+    expect(wrapper.find('.grading-workspace').exists()).toBe(true);
+    expect(wrapper.find('.grade-input').exists()).toBe(false);
+    expect(wrapper.find('.save-grade-btn').exists()).toBe(false);
   });
   it('ошибка загрузки позволяет повторить запрос', async () => {
     vi.mocked(getLabReviewStub).mockRejectedValueOnce(
@@ -188,18 +202,9 @@ describe('действия преподавателя', () => {
     expect(wrapper.text()).toContain('Обновить работу');
     expect(push).not.toHaveBeenCalled();
   });
-  it('код отображается текстом, а скачивание использует исходный файл', async () => {
+  it('предпросмотра нет, скачивание использует исходный файл', async () => {
     const wrapper = await mountPage();
-    const view = wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Просмотреть файл');
-    expect(view).toBeDefined();
-    await view?.trigger('click');
-    await flushPromises();
-    expect(wrapper.get('.file-code').text()).toBe(
-      '<script>not executed</script>',
-    );
-    expect(wrapper.find('.file-code script').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Просмотреть файл');
     const download = wrapper
       .findAll('button')
       .find((button) => button.text() === 'Скачать файл');
@@ -210,5 +215,81 @@ describe('действия преподавателя', () => {
       expect.any(Blob),
       'otchet.pdf',
     );
+  });
+});
+
+describe('сохранённая проверка', () => {
+  it('показывает оценку и комментарий выбранной попытки и не показывает более новые сдачи', async () => {
+    const data = structuredClone(labReviewFixture);
+    data.attempt.result = 'accepted';
+    data.attempt.grade = 0;
+    data.attempt.teacherComment = 'Комментарий этой проверки';
+    data.attempts = [
+      {
+        ...data.attempt,
+        id: 502,
+        number: 4,
+        teacherComment: 'Более поздняя проверка',
+      },
+    ];
+    vi.mocked(getLabReviewStub).mockResolvedValue(data);
+    const wrapper = await mountPage();
+    expect(wrapper.text()).toContain('Итоговый балл: 0,00 / 10');
+    expect(wrapper.text()).toContain('Комментарий этой проверки');
+    expect(wrapper.text()).not.toContain('Более поздняя проверка');
+    expect(wrapper.findAll('textarea,input')).toHaveLength(0);
+    expect(saveLabReviewStub).not.toHaveBeenCalled();
+    await wrapper.find('.back-btn').trigger('click');
+    expect(push).toHaveBeenCalledWith({ name: 'grading-history' });
+  });
+  it('показывает причину возврата без оценки и действий проверки', async () => {
+    const data = structuredClone(labReviewFixture);
+    data.attempt.result = 'rejected';
+    data.attempt.teacherComment = 'Исправить вычисления';
+    vi.mocked(getLabReviewStub).mockResolvedValue(data);
+    const wrapper = await mountPage();
+    expect(wrapper.text()).toContain('Возвращено на доработку');
+    expect(wrapper.text()).toContain('Исправить вычисления');
+    expect(wrapper.find('.saved-grade').exists()).toBe(false);
+    expect(wrapper.find('.return-btn').exists()).toBe(false);
+  });
+});
+
+describe('отображение сохранённой защиты', () => {
+  it('показывает сохранённые вопросы и общий компонент результата', async () => {
+    const data = structuredClone(labReviewFixture);
+    data.attempt.result = 'accepted';
+    data.attempt.questions = ['Объясните код', 'Почему такая сложность?'];
+    vi.mocked(getLabReviewStub).mockResolvedValue(data);
+    const wrapper = await mountPage();
+    expect(wrapper.find('.saved-questions').text()).toContain('Объясните код');
+    expect(wrapper.findAll('.saved-questions li')).toHaveLength(2);
+    expect(wrapper.find('.saved-result.attempt-result--accepted').text()).toBe(
+      'Принято',
+    );
+  });
+  it('не показывает отозванные попытки в истории преподавателя', async () => {
+    const data = structuredClone(labReviewFixture);
+    data.attempts = [
+      {
+        ...data.attempt,
+        id: 1,
+        number: 1,
+        result: 'withdrawn',
+        teacherComment: 'Отзыв',
+      },
+      {
+        ...data.attempt,
+        id: 2,
+        number: 2,
+        result: 'rejected',
+        teacherComment: 'Исправить код',
+      },
+    ];
+    vi.mocked(getLabReviewStub).mockResolvedValue(data);
+    const wrapper = await mountPage();
+    expect(wrapper.text()).not.toContain('Отозвано');
+    expect(wrapper.findAll('.lab-attempt-card')).toHaveLength(1);
+    expect(wrapper.find('.lab-attempt-card').text()).toContain('Исправить код');
   });
 });

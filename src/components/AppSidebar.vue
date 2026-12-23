@@ -41,13 +41,17 @@ const teacherNavItems: NavItem[] = [
   { label: 'Главная', icon: House, to: { name: 'home' } },
   { label: 'Варианты', icon: Shuffle },
   { label: 'ИИ-предфильтр', icon: Sparkles },
-  { label: 'Очереди', icon: Users, to: { name: 'review-queue' } },
+  { label: 'Очередь проверок', icon: Users, to: { name: 'review-queue' } },
+  {
+    label: 'История проверок',
+    icon: ClipboardCheck,
+    to: { name: 'grading-history' },
+  },
   {
     label: 'Конструктор баллов',
     icon: Calculator,
     to: { name: 'score-builder' },
   },
-  { label: 'Оценивание', icon: ClipboardCheck, to: { name: 'grading' } },
 ];
 
 // пока роль неизвестна, показываем только общий для обеих ролей пункт,

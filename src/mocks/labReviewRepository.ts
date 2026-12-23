@@ -153,6 +153,11 @@ export const labReviewRepository = {
         .filter((item) => courseId === undefined || item.courseId === courseId),
     );
   },
+  getHistory(): Promise<
+    import('@/api/labs/ReviewHistory.dto.ts').ReviewHistoryItem[]
+  > {
+    return transact(false, (store) => store.getHistory());
+  },
   getReview(attemptId: number): Promise<LabReview> {
     return transact(false, (store) => store.getReview(attemptId));
   },
