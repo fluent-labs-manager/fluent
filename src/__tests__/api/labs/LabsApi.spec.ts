@@ -24,6 +24,15 @@ vi.mock('@/mocks/labReviewRepository.ts', async () => {
       return Promise.resolve();
     },
     labReviewRepository: {
+      getCourseLabs: (
+        courseId: number,
+      ): Promise<import('@/api/labs/CourseLabs.dto.ts').CourseLabs> =>
+        Promise.resolve(store.getCourseLabs(courseId)),
+      getSubmission: (
+        courseId: number,
+        labId: number,
+      ): Promise<LabSubmission> =>
+        Promise.resolve(store.getSubmission(courseId, labId)),
       getLab: (courseId: number, labId: number): Promise<StudentLab> =>
         Promise.resolve(store.getLab(courseId, labId)),
       getLabs: (courseId: number): Promise<Lab[]> =>
@@ -52,7 +61,7 @@ vi.mock('@/mocks/labReviewRepository.ts', async () => {
         comment: string | null,
         submittedAt: import('@/types/IsoDateTime.ts').IsoDateTime,
         signal?: AbortSignal,
-      ): Promise<StudentLab> => {
+      ): Promise<LabSubmission> => {
         signal?.throwIfAborted();
         const record = store.submit(
           courseId,
@@ -62,7 +71,11 @@ vi.mock('@/mocks/labReviewRepository.ts', async () => {
           submittedAt,
         );
         files.set(record.attempts.at(-1)?.id ?? -1, file);
-        return Promise.resolve(record);
+        return Promise.resolve({
+          course: store.getCourse(courseId),
+          lab: record.lab,
+          attempts: record.attempts,
+        });
       },
     },
   };

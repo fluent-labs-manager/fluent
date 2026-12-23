@@ -3,6 +3,13 @@ import type { LabReview, LabReviewDecision } from '@/api/labs/LabReview.dto.ts';
 import type { Lab } from '@/api/labs/Lab.dto.ts';
 import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
 import type { IsoDateTime } from '@/types/IsoDateTime.ts';
+import type { CourseLabs } from '@/api/labs/CourseLabs.dto.ts';
+import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
+import type { Semester } from '@/api/semesters/Semester.dto.ts';
+import type {
+  TaughtCourse,
+  TaughtCourseScope,
+} from '@/api/teaching/TaughtCourse.dto.ts';
 import {
   createLabReviewSeed,
   createLabReviewStore,
@@ -119,6 +126,20 @@ async function transact<T>(
 }
 
 export const labReviewRepository = {
+  getCourseLabs(courseId: number): Promise<CourseLabs> {
+    return transact(false, (store) => store.getCourseLabs(courseId));
+  },
+  getSubmission(courseId: number, labId: number): Promise<LabSubmission> {
+    return transact(false, (store) => store.getSubmission(courseId, labId));
+  },
+  getSemesters(): Promise<Semester[]> {
+    return transact(false, (store) => store.getSemesters());
+  },
+  getTaughtCourses(
+    scope: TaughtCourseScope = 'teaching',
+  ): Promise<TaughtCourse[]> {
+    return transact(false, (store) => store.getTaughtCourses(scope));
+  },
   getLabs(courseId: number): Promise<Lab[]> {
     return transact(false, (store) => store.getLabs(courseId));
   },
@@ -142,7 +163,7 @@ export const labReviewRepository = {
     comment: string | null,
     submittedAt: IsoDateTime,
     signal?: AbortSignal,
-  ): Promise<StudentLab> {
+  ): Promise<LabSubmission> {
     signal?.throwIfAborted();
     // Чтение байтов завершается до открытия транзакции: await внутри активной
     // транзакции может сделать её неактивной. Запись остаётся атомарной.
@@ -166,7 +187,11 @@ export const labReviewRepository = {
           throw new ApiRequestError(500, 'Не удалось создать попытку');
         }
         files.put(stored, attempt.id);
-        return record;
+        return {
+          course: store.getCourse(courseId),
+          lab: record.lab,
+          attempts: record.attempts,
+        };
       },
       signal,
     );

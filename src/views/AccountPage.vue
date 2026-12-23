@@ -70,7 +70,7 @@ const {
   isLoading: areTaughtCoursesLoading,
   error: taughtCoursesError,
   reload: reloadTaughtCourses,
-} = useTaughtCourses(() => role.value === UserRole.Teacher);
+} = useTaughtCourses(() => role.value === UserRole.Teacher, 'review');
 
 // списки дисциплин зависят от роли
 const areCoursesLoading = computed<boolean>(() =>
@@ -227,15 +227,6 @@ const stats = computed<ProfileStat[]>(() => {
           accent: true,
         },
   ];
-  if (currentSemester.value !== undefined) {
-    const grade = currentSemester.value.averageGrade;
-    result.push({
-      label: 'Средний балл',
-      value: grade === null ? '—' : `${formatGrade(grade)} / 5`,
-      hint: grade === null ? 'оценок пока нет' : 'за текущий семестр',
-      accent: false,
-    });
-  }
   return result;
 });
 
@@ -504,6 +495,10 @@ function retryCourses(): void {
                   >
                   <span class="account-page__course-meta"
                     >лабораторных сдано</span
+                  >
+                  <span class="account-page__course-score"
+                    >Баллы: {{ formatGrade(course.earnedScore, 1) }} /
+                    {{ course.maxScore }}</span
                   >
                 </span>
                 <ChevronRight

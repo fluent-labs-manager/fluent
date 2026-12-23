@@ -74,6 +74,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель А',
         completedLabs: 1,
         totalLabs: 3,
+        earnedScore: 4.2,
+        maxScore: 30,
       },
       {
         id: 12,
@@ -81,6 +83,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель Б',
         completedLabs: 2,
         totalLabs: 2,
+        earnedScore: 4.2,
+        maxScore: 20,
       },
     ],
   },
@@ -96,6 +100,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель В',
         completedLabs: 4,
         totalLabs: 4,
+        earnedScore: 4.2,
+        maxScore: 40,
       },
     ],
   },
@@ -108,6 +114,8 @@ export const courseLabsFixture: CourseLabs = {
     teacher: 'Преподаватель А',
     completedLabs: 1,
     totalLabs: 3,
+    earnedScore: 4.2,
+    maxScore: 30,
   },
   labs: [
     {

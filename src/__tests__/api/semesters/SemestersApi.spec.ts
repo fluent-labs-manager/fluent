@@ -4,6 +4,17 @@ import { getSemestersStub } from '@/api/semesters/SemestersApi.ts';
 import { MOCK_DELAY_MS } from '@/mocks/mockMode.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 
+vi.mock('@/mocks/labReviewRepository.ts', async () => {
+  const { createLabReviewStore } = await import('@/mocks/labReviewStore.ts');
+  return {
+    labReviewRepository: {
+      getSemesters: (): Promise<
+        import('@/api/semesters/Semester.dto.ts').Semester[]
+      > => Promise.resolve(createLabReviewStore().getSemesters()),
+    },
+  };
+});
+
 // проверяем режимы заглушки через которые видны состояния страницы
 describe('getSemestersStub', () => {
   beforeEach(() => {

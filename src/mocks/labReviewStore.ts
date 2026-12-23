@@ -4,7 +4,16 @@ import type { LabReview, LabReviewDecision } from '@/api/labs/LabReview.dto.ts';
 import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
 import type { SubmittedFile } from '@/api/labs/SubmittedFile.dto.ts';
 import type { IsoDateTime } from '@/types/IsoDateTime.ts';
-import { semesters } from '@/mocks/courses.ts';
+import { semesterCatalog } from '@/mocks/courses.ts';
+import { taughtCourses } from '@/mocks/teaching.ts';
+import type { Course } from '@/api/courses/Course.dto.ts';
+import type { Semester } from '@/api/semesters/Semester.dto.ts';
+import type {
+  TaughtCourse,
+  TaughtCourseScope,
+} from '@/api/teaching/TaughtCourse.dto.ts';
+import type { CourseLabs } from '@/api/labs/CourseLabs.dto.ts';
+import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
 import { courseLabs } from '@/mocks/labs.ts';
 import { labAttempts } from '@/mocks/labAttempts.ts';
 import { currentUser } from '@/mocks/user.ts';
@@ -24,6 +33,11 @@ export interface StudentLab {
 
 export interface LabReviewStore {
   snapshot: () => StudentLab[];
+  getCourse: (courseId: number) => Course;
+  getCourseLabs: (courseId: number) => CourseLabs;
+  getSubmission: (courseId: number, labId: number) => LabSubmission;
+  getSemesters: () => Semester[];
+  getTaughtCourses: (scope?: TaughtCourseScope) => TaughtCourse[];
   getLab: (courseId: number, labId: number, studentId?: number) => StudentLab;
   getLabs: (courseId: number, studentId?: number) => Lab[];
   submit: (
@@ -40,7 +54,7 @@ export interface LabReviewStore {
 }
 
 export function createLabReviewSeed(): StudentLab[] {
-  const records: StudentLab[] = semesters.flatMap((semester) =>
+  const records: StudentLab[] = semesterCatalog.flatMap((semester) =>
     semester.courses.flatMap((course) =>
       (courseLabs[course.id] ?? []).map((lab) => ({
         student: structuredClone(currentUser),
@@ -116,6 +130,95 @@ export function createLabReviewStore(
         .filter((r) => r.courseId === courseId && r.student.id === studentId)
         .map((r) => r.lab),
     );
+  }
+
+  function getCourse(courseId: number): Course {
+    const definition = semesterCatalog
+      .flatMap((semester) => semester.courses)
+      .find((course) => course.id === courseId);
+    if (definition === undefined) {
+      throw new ApiRequestError(404, 'Дисциплина не найдена');
+    }
+    const labs = getLabs(courseId);
+    return {
+      ...definition,
+      earnedScore: labs.reduce(
+        (sum, lab) =>
+          sum + (lab.status === LabStatus.Submitted ? lab.grade : 0),
+        0,
+      ),
+      maxScore: labs.reduce((sum, lab) => sum + lab.maxGrade, 0),
+      totalLabs: labs.length,
+      completedLabs: labs.filter((lab) => lab.status === LabStatus.Submitted)
+        .length,
+    };
+  }
+
+  function getCourseLabs(courseId: number): CourseLabs {
+    return { course: getCourse(courseId), labs: getLabs(courseId) };
+  }
+
+  function getSubmission(courseId: number, labId: number): LabSubmission {
+    const course = getCourse(courseId);
+    const record = getLab(courseId, labId);
+    return { course, lab: record.lab, attempts: record.attempts };
+  }
+
+  function getSemesters(): Semester[] {
+    return semesterCatalog.map((semester) => {
+      const courses = semester.courses.map((course) => getCourse(course.id));
+      const grades = courses
+        .flatMap((course) => getLabs(course.id))
+        .flatMap((lab) =>
+          lab.status === LabStatus.Submitted ? [lab.grade] : [],
+        );
+      return {
+        ...semester,
+        courses,
+        averageGrade:
+          grades.length === 0
+            ? null
+            : grades.reduce((sum, grade) => sum + grade, 0) / grades.length,
+      };
+    });
+  }
+
+  function getTaughtCourses(
+    scope: TaughtCourseScope = 'teaching',
+  ): TaughtCourse[] {
+    const catalog = new Map(
+      taughtCourses.map((course) => [
+        course.id,
+        { ...course, groups: [...course.groups] },
+      ]),
+    );
+    // Кабинет проверяющего охватывает все дисциплины очереди. Конструктор
+    // ведомостей сохраняет свой каталог и не получает неподготовленные шаблоны.
+    if (scope === 'review') {
+      for (const record of records) {
+        let course = catalog.get(record.courseId);
+        if (course === undefined) {
+          course = {
+            id: record.courseId,
+            title: record.courseTitle,
+            groups: [],
+          };
+          catalog.set(record.courseId, course);
+        }
+        if (
+          record.student.group !== null &&
+          !course.groups.includes(record.student.group)
+        ) {
+          course.groups.push(record.student.group);
+        }
+      }
+    }
+    const queue = getQueue();
+    return Array.from(catalog.values(), (course) => ({
+      ...course,
+      pendingReviews: queue.filter((item) => item.courseId === course.id)
+        .length,
+    }));
   }
 
   function submit(
@@ -242,6 +345,11 @@ export function createLabReviewStore(
   return {
     getLab,
     getLabs,
+    getCourse,
+    getCourseLabs,
+    getSubmission,
+    getSemesters,
+    getTaughtCourses,
     submit,
     getQueue,
     getReview,

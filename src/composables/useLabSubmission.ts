@@ -1,4 +1,5 @@
-import { ref, toValue, watch } from 'vue';
+import { useRefreshOnFocus } from '@/composables/useRefreshOnFocus.ts';
+import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 
 import { getLabSubmissionStub } from '@/api/labs/LabsApi.ts';
@@ -10,11 +11,13 @@ interface UseLabSubmissionResult {
   isLoading: Ref<boolean>;
   error: Ref<string | null>;
   reload: () => Promise<void>;
+  applySubmission: (result: LabSubmission) => void;
 }
 
 export function useLabSubmission(
   courseId: MaybeRefOrGetter<number>,
   labId: MaybeRefOrGetter<number>,
+  refreshEnabled: MaybeRefOrGetter<boolean> = true,
 ): UseLabSubmissionResult {
   const submission = ref<LabSubmission | null>(null);
   const isLoading = ref<boolean>(true);
@@ -23,10 +26,12 @@ export function useLabSubmission(
   // номер последнего запроса: ответ на устаревший запрос не перезапишет данные
   let lastRequestId = 0;
 
-  async function reload(): Promise<void> {
+  async function load(background = false): Promise<void> {
     lastRequestId += 1;
     const requestId = lastRequestId;
-    isLoading.value = true;
+    if (!background) {
+      isLoading.value = true;
+    }
     error.value = null;
 
     let data: LabSubmission | null = null;
@@ -49,6 +54,22 @@ export function useLabSubmission(
     isLoading.value = false;
   }
 
+  async function reload(): Promise<void> {
+    await load();
+  }
+  useRefreshOnFocus(() => load(true), refreshEnabled);
+  if (getCurrentScope() !== undefined) {
+    onScopeDispose(() => {
+      lastRequestId += 1;
+    });
+  }
+  function applySubmission(result: LabSubmission): void {
+    lastRequestId += 1;
+    submission.value = result;
+    isLoading.value = false;
+    error.value = null;
+  }
+
   // страница не пересоздаётся при переходе между работами, поэтому
   // данные перезагружаются при смене courseId или labId
   watch(
@@ -59,5 +80,5 @@ export function useLabSubmission(
     { immediate: true },
   );
 
-  return { submission, isLoading, error, reload };
+  return { submission, isLoading, error, reload, applySubmission };
 }

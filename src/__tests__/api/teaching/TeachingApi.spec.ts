@@ -4,6 +4,18 @@ import { getTaughtCoursesStub } from '@/api/teaching/TeachingApi.ts';
 import { MOCK_DELAY_MS } from '@/mocks/mockMode.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 
+vi.mock('@/mocks/labReviewRepository.ts', async () => {
+  const { createLabReviewStore } = await import('@/mocks/labReviewStore.ts');
+  return {
+    labReviewRepository: {
+      getTaughtCourses: (
+        scope?: import('@/api/teaching/TaughtCourse.dto.ts').TaughtCourseScope,
+      ): Promise<import('@/api/teaching/TaughtCourse.dto.ts').TaughtCourse[]> =>
+        Promise.resolve(createLabReviewStore().getTaughtCourses(scope)),
+    },
+  };
+});
+
 // проверяем режимы заглушки, через которые видны состояния страницы
 describe('getTaughtCoursesStub', () => {
   beforeEach(() => {

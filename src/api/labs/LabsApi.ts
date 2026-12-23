@@ -1,4 +1,3 @@
-import { semesters } from '@/mocks/courses.ts';
 import {
   labReviewRepository,
   resetLabReviewFixtures,
@@ -25,18 +24,10 @@ export async function getCourseLabsStub(courseId: number): Promise<CourseLabs> {
     throw new ApiRequestError(503, 'Сервис временно недоступен');
   }
 
-  const course = semesters
-    .flatMap((semester) => semester.courses)
-    .find((item) => item.id === courseId);
-
-  if (course === undefined) {
-    throw new ApiRequestError(404, 'Дисциплина не найдена');
-  }
-
-  const labs =
-    mode === 'empty' ? [] : await labReviewRepository.getLabs(courseId);
-
-  return structuredClone({ course, labs });
+  const result = await labReviewRepository.getCourseLabs(courseId);
+  return mode === 'empty'
+    ? { course: { ...result.course, completedLabs: 0, totalLabs: 0 }, labs: [] }
+    : result;
 }
 
 /**
@@ -53,22 +44,7 @@ export async function getLabSubmissionStub(
     throw new ApiRequestError(503, 'Сервис временно недоступен');
   }
 
-  const course = semesters
-    .flatMap((semester) => semester.courses)
-    .find((item) => item.id === courseId);
-
-  if (course === undefined) {
-    throw new ApiRequestError(404, 'Дисциплина не найдена');
-  }
-
-  const record = await labReviewRepository.getLab(courseId, labId);
-  const lab = record.lab;
-
-  return structuredClone({
-    course,
-    lab,
-    attempts: record.attempts,
-  });
+  return labReviewRepository.getSubmission(courseId, labId);
 }
 
 // на сколько шагов делится имитация загрузки файла
@@ -98,17 +74,7 @@ export async function submitLabAttemptStub(
     throw new ApiRequestError(503, 'Сервис временно недоступен');
   }
 
-  const course = semesters
-    .flatMap((semester) => semester.courses)
-    .find((item) => item.id === courseId);
-  const labs = await labReviewRepository.getLabs(courseId);
-  const labIndex = labs.findIndex((item) => item.id === labId);
-  const lab = labs[labIndex];
-
-  if (course === undefined || lab === undefined) {
-    await mockDelay();
-    throw new ApiRequestError(404, 'Работа не найдена');
-  }
+  const { lab } = await labReviewRepository.getSubmission(courseId, labId);
 
   // отправить можно только несданную работу, в том числе возвращённую
   if (lab.status !== LabStatus.NotSubmitted) {
@@ -141,11 +107,7 @@ export async function submitLabAttemptStub(
     toIsoDateTime(new Date().toISOString()),
     signal,
   );
-  return structuredClone({
-    course,
-    lab: result.lab,
-    attempts: result.attempts,
-  });
+  return result;
 }
 
 /**

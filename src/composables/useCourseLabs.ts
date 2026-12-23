@@ -1,4 +1,5 @@
-import { ref, toValue, watch } from 'vue';
+import { useRefreshOnFocus } from '@/composables/useRefreshOnFocus.ts';
+import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue';
 import type { MaybeRefOrGetter, Ref } from 'vue';
 
 import { getCourseLabsStub } from '@/api/labs/LabsApi.ts';
@@ -22,10 +23,12 @@ export function useCourseLabs(
   // номер последнего запроса: ответ на устаревший запрос не перезапишет данные
   let lastRequestId = 0;
 
-  async function reload(): Promise<void> {
+  async function load(background = false): Promise<void> {
     lastRequestId += 1;
     const requestId = lastRequestId;
-    isLoading.value = true;
+    if (!background) {
+      isLoading.value = true;
+    }
     error.value = null;
 
     let data: CourseLabs | null = null;
@@ -46,6 +49,16 @@ export function useCourseLabs(
     courseLabs.value = data;
     error.value = message;
     isLoading.value = false;
+  }
+
+  async function reload(): Promise<void> {
+    await load();
+  }
+  useRefreshOnFocus(() => load(true));
+  if (getCurrentScope() !== undefined) {
+    onScopeDispose(() => {
+      lastRequestId += 1;
+    });
   }
 
   // страница не пересоздаётся при переходе между дисциплинами, поэтому

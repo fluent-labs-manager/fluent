@@ -97,7 +97,7 @@ describe('HomePage', () => {
     expect(wrapper.get('h1').text()).toBe('Панель учебы');
     expect(
       wrapper.findAll('.home-stat-card__value').map((item) => item.text()),
-    ).toEqual(['4,50 / 5,0', '1', '1 из 3', '0']);
+    ).toEqual(['1', '1 из 3', '0']);
     expect(wrapper.text()).toContain('На доработке: 1');
     expect(wrapper.get('#schedule-title').text()).toBe('Сегодня, 20 октября');
     expect(
@@ -112,7 +112,7 @@ describe('HomePage', () => {
     const wrapper = await mountPage();
     expect(
       wrapper.findAll('.home-stat-card__value').map((item) => item.text()),
-    ).toEqual(['—', '0', '0 из 0', '0']);
+    ).toEqual(['0', '0 из 0', '0']);
     expect(wrapper.text()).not.toContain('Прогресс семестра');
     expect(wrapper.text()).not.toContain('все работы сданы');
     expect(wrapper.findAll('.home-schedule-item')).toHaveLength(2);
@@ -122,9 +122,9 @@ describe('HomePage', () => {
     vi.mocked(getCurrentUserStub).mockResolvedValue(
       structuredClone(teacherFixture),
     );
-    vi.mocked(getReviewQueueStub).mockResolvedValue([
-      ...reviewQueueFixture.slice(0, 1),
-    ]);
+    vi.mocked(getReviewQueueStub).mockResolvedValue(
+      reviewQueueFixture.slice(0, 1),
+    );
     const wrapper = await mountPage();
     expect(wrapper.get('h1').text()).toBe('Текущий семестр');
     expect(
@@ -141,7 +141,7 @@ describe('HomePage', () => {
     });
     const reviewLink = wrapper
       .findAllComponents(RouterLinkStub)
-      .find((link) => link.text().includes('Студент Первый'));
+      .find((link) => link.text().includes('Тестовый Студент'));
     expect(reviewLink?.props('to')).toEqual({
       name: 'grading',
       params: { attemptId: 501 },
@@ -170,7 +170,7 @@ describe('HomePage', () => {
     await wrapper.get('button').trigger('click');
     await flushPromises();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    expect(wrapper.findAll('.home-stat-card')).toHaveLength(4);
+    expect(wrapper.findAll('.home-stat-card')).toHaveLength(3);
     expect(getSemestersStub).toHaveBeenCalledTimes(2);
   });
 

@@ -10,7 +10,6 @@ import SemesterProgress from '@/components/SemesterProgress.vue';
 import { useHomeSummary } from '@/composables/useHomeSummary.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { formatDateTime } from '@/utils/DateFormatter.ts';
-import { formatGrade } from '@/utils/GradeFormatter.ts';
 import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 
 const userStore = useUserStore();
@@ -42,16 +41,7 @@ const total = computed(
       0,
     ) ?? 0,
 );
-const averageGrade = computed(() => semester.value?.averageGrade ?? null);
 const stats = computed(() => [
-  {
-    label: 'Успеваемость',
-    value:
-      averageGrade.value === null
-        ? '—'
-        : `${formatGrade(averageGrade.value)} / 5,0`,
-    note: 'Средний балл за семестр',
-  },
   {
     label: 'Дедлайны (7 дн)',
     value: dueSoon.value,
@@ -291,7 +281,7 @@ function retry(): void {
 .home-page__counts {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .home-page__counts {

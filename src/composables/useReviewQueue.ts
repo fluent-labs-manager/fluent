@@ -1,3 +1,4 @@
+import { useRefreshOnFocus } from '@/composables/useRefreshOnFocus.ts';
 import {
   computed,
   getCurrentScope,
@@ -80,6 +81,7 @@ export function useReviewQueue(
     ),
   ]);
 
+  useRefreshOnFocus(reload, enabled);
   watch(
     () => toValue(enabled),
     (value) => {
