@@ -5,3 +5,5 @@ export interface TaughtCourse {
   groups: string[];
   pendingReviews: number;
 }
+
+export type TaughtCourseScope = 'teaching' | 'review';

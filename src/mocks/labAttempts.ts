@@ -2,7 +2,8 @@ import type { LabAttempt } from '@/api/labs/LabAttempt.dto.ts';
 import { AttemptResult } from '@/types/AttemptResult.ts';
 import { toIsoDateTime } from '@/utils/IsoDateTime.ts';
 
-// данные для заглушки из src/api/labs/LabsApi.ts. Ключ — id работы из
+// Начальные фикстуры; изменяемое состояние принадлежит labReviewStore.
+// Ключ — id работы из
 // src/mocks/labs.ts; у работ без записи попыток ещё не было
 export const labAttempts: Partial<Record<number, LabAttempt[]>> = {
   // приняли с первой попытки

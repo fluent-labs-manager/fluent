@@ -8,23 +8,23 @@ test('с главной преподавателя открывает оцени
   await page.goto('/?role=teacher');
   await page
     .getByRole('main')
-    .getByRole('link', { name: /Иван Иванов · ЛР №2/ })
+    .getByRole('link', { name: /Горелова Ульяна · ЛР №2/ })
     .click();
-  await expect(page).toHaveURL('/grading?review=2');
+  await expect(page).toHaveURL('/grading/2021');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Оценивание',
+    'Проверка работы',
   );
   await expect(
-    page.getByRole('heading', { name: 'Иван Иванов' }),
+    page.getByRole('heading', { name: 'Горелова Ульяна' }),
   ).toBeVisible();
   await expect(page.getByText('Лабораторная №2')).toBeVisible();
   await expect(
-    page.getByText('Создание интерфейсов', { exact: true }),
+    page.getByText('Нейроинформатика · Градиентный спуск', { exact: true }),
   ).toBeVisible();
 
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Иван Иванов' }),
+    page.getByRole('heading', { name: 'Горелова Ульяна' }),
   ).toBeVisible();
   await expect(page.getByText('Лабораторная №2')).toBeVisible();
 });

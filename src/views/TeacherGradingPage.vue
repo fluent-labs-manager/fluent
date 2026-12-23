@@ -1,107 +1,130 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
+import Message from 'primevue/message';
+import Button from 'primevue/button';
+import ProgressSpinner from 'primevue/progressspinner';
+import SubmissionLinks from '@/components/SubmissionLinks.vue';
+import LabAttemptCard from '@/components/LabAttemptCard.vue';
+import AttemptResultBadge from '@/components/AttemptResultBadge.vue';
+import { useLabReviewDecision } from '@/composables/useLabReviewDecision.ts';
+import type { ReviewAction } from '@/composables/useLabReviewDecision.ts';
+import { useLabReviewFile } from '@/composables/useLabReviewFile.ts';
+import { formatGrade } from '@/utils/GradeFormatter.ts';
+import { formatDateTime } from '@/utils/DateFormatter.ts';
+import { useLabReview } from '@/composables/useLabReview.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { UserRole } from '@/types/UserRole.ts';
+import { LabStatus } from '@/types/LabStatus.ts';
+import { AttemptResult } from '@/types/AttemptResult.ts';
 import { useRouter } from 'vue-router';
-import { ChevronLeft, Code, FileText, Trash2 } from '@lucide/vue';
-import { getReviewQueueStub } from '@/api/labs/LabsApi.ts';
-import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
-import { ApiRequestError } from '@/utils/ApiResolver.ts';
+import { ChevronLeft, Code, Download, Trash2 } from '@lucide/vue';
 
-const props = withDefaults(defineProps<{ reviewId?: number | null }>(), {
-  reviewId: null,
-});
-const selectedReview = ref<ReviewQueueItem | null>(null);
-const isLoading = ref(false);
-const loadError = ref<string | null>(null);
+const props = withDefaults(
+  defineProps<{
+    attemptId?: number | null;
+    fromHistory?: boolean;
+    historySearch?: string;
+  }>(),
+  {
+    attemptId: null,
+    historySearch: '',
+  },
+);
 
 const router = useRouter();
 
-const demoStudent = {
-  name: 'Горелова Ульяна',
-  group: 'P3322',
-  variant: 42,
-  labNumber: 3,
-  fileName: 'myau.py',
-};
+const userStore = useUserStore();
+const { review, isLoading, error, reload } = useLabReview(
+  () => props.attemptId,
+  () => userStore.user?.role === UserRole.Teacher,
+);
+const loading = computed(
+  () =>
+    userStore.isLoading ||
+    (userStore.user === null && userStore.error === null) ||
+    isLoading.value,
+);
+const pageError = computed(() => userStore.error ?? error.value);
+const isReviewed = computed(
+  () =>
+    review.value?.attempt.result === AttemptResult.Accepted ||
+    review.value?.attempt.result === AttemptResult.Rejected,
+);
+const backToHistory = computed(() => props.fromHistory || isReviewed.value);
+const student = computed(() => ({
+  name: review.value?.student.name ?? '',
+  group: review.value?.student.group ?? '',
+  variant:
+    review.value !== null && review.value.lab.status !== LabStatus.Locked
+      ? review.value.lab.variant
+      : null,
+  labNumber: review.value?.lab.number ?? null,
+  fileName: review.value?.attempt.file?.name ?? '',
+}));
+function retry(): void {
+  if (userStore.user === null) {
+    void userStore.loadUser();
+  } else {
+    void reload();
+  }
+}
 
-const student = computed(() =>
-  props.reviewId === null
-    ? demoStudent
-    : {
-        name: selectedReview.value?.studentName ?? '',
-        group: selectedReview.value?.studentGroup ?? '',
-        labNumber: selectedReview.value?.labNumber ?? 0,
-        variant: null,
-        fileName: null,
-      },
+const enabled = computed(() => userStore.user?.role === UserRole.Teacher);
+const {
+  grade,
+  comment: feedbackComment,
+  questions,
+  gradeError,
+  commentError,
+  error: saveError,
+  isSaving,
+  isComplete,
+  hasConflict,
+  lastAction,
+  save,
+} = useLabReviewDecision(review, enabled);
+const {
+  isDownloading,
+  error: fileError,
+  download,
+} = useLabReviewFile(review, enabled);
+const formBusy = computed(
+  () => isSaving.value || isComplete.value || hasConflict.value,
+);
+const previousAttempts = computed(() =>
+  [...(review.value?.attempts ?? [])]
+    .filter(
+      (attempt) =>
+        attempt.number < (review.value?.attempt.number ?? 0) &&
+        attempt.result !== AttemptResult.Withdrawn,
+    )
+    .sort((a, b) => b.number - a.number),
 );
 
-const questions = ref<string[]>([
-  'Объясните выбор каскадного удаления для таблицы OrderDetails.',
-]);
+async function handleDecision(action: ReviewAction): Promise<void> {
+  const result = await save(action);
+  if (result !== null) {
+    review.value = result;
+    void router.push({ name: 'review-queue' });
+  }
+}
+function retrySave(): void {
+  if (lastAction.value !== null) {
+    void handleDecision(lastAction.value);
+  }
+}
 
-const feedbackComment = ref('');
-
-const grade = ref<number | ''>(0);
-const maxGrade = 10;
-const gradeError = ref('');
-
-watch(
-  () => props.reviewId,
-  async (id, _previousId, onCleanup) => {
-    const request = new AbortController();
-    onCleanup(() => {
-      request.abort();
-    });
-    selectedReview.value = null;
-    loadError.value = null;
-    questions.value =
-      id === null
-        ? ['Объясните выбор каскадного удаления для таблицы OrderDetails.']
-        : [''];
-    feedbackComment.value = '';
-    grade.value = 0;
-    gradeError.value = '';
-    isLoading.value = id !== null;
-    if (id === null) {
-      return;
-    }
-    try {
-      const queue = await getReviewQueueStub();
-      if (request.signal.aborted) {
-        return;
-      }
-      selectedReview.value = queue.find((item) => item.id === id) ?? null;
-      if (selectedReview.value === null) {
-        loadError.value = 'Работа не найдена в очереди.';
-      }
-    } catch (error: unknown) {
-      if (!request.signal.aborted) {
-        loadError.value =
-          error instanceof ApiRequestError
-            ? error.message
-            : 'Не удалось загрузить работу';
-      }
-    } finally {
-      if (!request.signal.aborted) {
-        isLoading.value = false;
-      }
-    }
-  },
-  { immediate: true },
-);
+const maxGrade = computed(() => review.value?.maxGrade ?? 0);
 
 const handleGoBack = (): void => {
-  void router.push({ name: 'review-queue' });
-};
-
-const handleOpenReport = (): void => {
-  // Открытие отчета (например, превью или модалка)
-  alert('Открытие PDF-отчета студента Горелова Ульяна');
-};
-
-const handleOpenCode = (): void => {
-  // Открытие файла с кодом
-  alert('Просмотр исходного кода myau.py');
+  const target = {
+    name: backToHistory.value ? 'grading-history' : 'review-queue',
+  };
+  void router.push(
+    backToHistory.value && props.historySearch !== ''
+      ? { ...target, query: { q: props.historySearch } }
+      : target,
+  );
 };
 
 const handleAddQuestion = (): void => {
@@ -110,17 +133,6 @@ const handleAddQuestion = (): void => {
 
 const handleRemoveQuestion = (index: number): void => {
   questions.value.splice(index, 1);
-};
-
-const handleSaveGrade = (): void => {
-  gradeError.value = '';
-
-  if (grade.value === '' || grade.value < 0 || grade.value > maxGrade) {
-    gradeError.value = `Балл должен быть от 0 до ${String(maxGrade)}`;
-    return;
-  }
-
-  void router.push({ name: 'review-queue' });
 };
 </script>
 
@@ -133,54 +145,67 @@ const handleSaveGrade = (): void => {
         @click="handleGoBack"
       >
         <ChevronLeft :size="16" />
-        Назад в очередь
+        {{ backToHistory ? 'Назад в историю' : 'Назад в очередь' }}
       </button>
 
-      <h1 class="page-title">Оценивание</h1>
+      <h1 class="page-title">
+        {{ backToHistory ? 'История проверок' : 'Проверка работы' }}
+      </h1>
     </header>
 
-    <p
-      v-if="isLoading"
+    <div
+      v-if="loading"
+      class="grading-state"
       role="status"
     >
+      <ProgressSpinner
+        class="grading-spinner"
+        aria-hidden="true"
+      />
       Загрузка работы…
-    </p>
-    <p
-      v-else-if="loadError"
-      role="alert"
+    </div>
+    <Message
+      v-else-if="pageError !== null"
+      severity="error"
     >
-      {{ loadError }}
-    </p>
+      {{ pageError }}
+      <Button
+        v-if="props.attemptId !== null"
+        label="Повторить загрузку"
+        type="button"
+        @click="retry"
+      />
+    </Message>
+    <Message
+      v-else-if="
+        review !== null && review.attempt.result === AttemptResult.Withdrawn
+      "
+      severity="info"
+      >Работа отозвана студентом. Выберите актуальную работу в очереди.</Message
+    >
     <div
-      v-else
+      v-else-if="review !== null"
       class="grading-workspace"
     >
       <section class="column-student">
         <article class="card student-card">
           <div class="student-header">
             <span class="badge">
-              {{ student.group
-              }}<template v-if="student.variant !== null">
-                • ВАРИАНТ {{ student.variant }}</template
-              >
+              {{ student.group }} • ВАРИАНТ {{ student.variant }}
             </span>
             <span class="lab-number"
               >Лабораторная №{{ student.labNumber }}</span
             >
           </div>
 
+          <p class="course-title">
+            {{ review.courseTitle }} · {{ review.lab.title }}
+          </p>
           <h2 class="student-name">{{ student.name }}</h2>
 
+          <SubmissionLinks :links="review.attempt.links" />
           <div
-            v-if="selectedReview"
-            class="submission-details"
-          >
-            <p>{{ selectedReview.courseTitle }}</p>
-            <p>{{ selectedReview.labTitle }}</p>
-          </div>
-
-          <div
-            v-if="student.fileName"
+            v-if="review.attempt.file !== null"
             class="file-chip"
           >
             <Code
@@ -189,114 +214,291 @@ const handleSaveGrade = (): void => {
             />
             <span class="file-name">{{ student.fileName }}</span>
           </div>
+          <p class="student-submission-date">
+            Попытка {{ review.attempt.number }} ·
+            {{ formatDateTime(review.attempt.submittedAt) }}
+          </p>
+          <p
+            v-if="review.attempt.comment !== null"
+            class="student-comment"
+          >
+            {{ review.attempt.comment }}
+          </p>
         </article>
 
         <div
-          v-if="student.fileName"
+          v-if="review.attempt.file !== null"
           class="review-actions"
         >
           <button
             class="action-outline-btn"
             type="button"
-            @click="handleOpenReport"
+            :disabled="isDownloading || isSaving"
+            @click="download()"
           >
-            <FileText :size="16" />
-            Открыть отчет
-          </button>
-
-          <button
-            class="action-outline-btn"
-            type="button"
-            @click="handleOpenCode"
-          >
-            <Code :size="16" />
-            Открыть код
+            <Download :size="16" />
+            Скачать файл
           </button>
         </div>
+        <p
+          v-if="isDownloading"
+          role="status"
+        >
+          Загрузка файла для скачивания…
+        </p>
+        <Message
+          v-if="fileError !== null"
+          severity="error"
+          >{{ fileError }}</Message
+        >
+        <section
+          class="history"
+          aria-label="История сдач"
+        >
+          <h2 class="history-title">История сдач</h2>
+          <p v-if="previousAttempts.length === 0">Предыдущих попыток нет</p>
+          <div
+            v-for="attempt in previousAttempts"
+            :key="attempt.id"
+            class="history-item"
+          >
+            <LabAttemptCard
+              :attempt="attempt"
+              comment-label="Комментарий студента"
+            />
+            <Button
+              v-if="attempt.file !== null"
+              label="Скачать файл попытки"
+              type="button"
+              severity="secondary"
+              variant="text"
+              :aria-label="'Скачать файл попытки ' + String(attempt.number)"
+              :disabled="isDownloading"
+              @click="download(attempt)"
+            />
+          </div>
+        </section>
       </section>
 
       <section class="column-defense">
-        <article class="card questions-card">
-          <div
-            v-for="(question, index) in questions"
-            :key="index"
-            class="question-block"
+        <article
+          v-if="isReviewed"
+          class="card questions-card"
+          aria-label="Вопросы к защите"
+        >
+          <h2 class="grade-title">Вопросы к защите</h2>
+          <ol
+            v-if="(review.attempt.questions ?? []).length > 0"
+            class="saved-questions"
           >
-            <div class="question-header">
-              <span class="question-label">ВОПРОС {{ index + 1 }}</span>
-              <button
-                v-if="questions.length > 1"
-                class="remove-question-btn"
-                type="button"
-                title="Удалить вопрос"
-                @click="handleRemoveQuestion(index)"
-              >
-                <Trash2 :size="14" />
-              </button>
+            <li
+              v-for="(question, index) in review.attempt.questions"
+              :key="index"
+            >
+              {{ question }}
+            </li>
+          </ol>
+          <p
+            v-else
+            class="questions-empty"
+          >
+            Вопросы не сохранены
+          </p>
+        </article>
+        <article
+          v-if="isReviewed"
+          class="card saved-feedback"
+          aria-label="Сохранённый комментарий преподавателя"
+        >
+          <h2 class="grade-title">Комментарий преподавателя</h2>
+          <p>
+            {{ review.attempt.teacherComment ?? 'Комментарий не оставлен' }}
+          </p>
+        </article>
+        <template v-else>
+          <article class="card questions-card">
+            <div
+              v-for="(question, index) in questions"
+              :key="index"
+              class="question-block"
+            >
+              <div class="question-header">
+                <span class="question-label">ВОПРОС {{ index + 1 }}</span>
+                <button
+                  v-if="questions.length > 1"
+                  class="remove-question-btn"
+                  type="button"
+                  title="Удалить вопрос"
+                  :disabled="formBusy"
+                  @click="handleRemoveQuestion(index)"
+                >
+                  <Trash2 :size="14" />
+                </button>
+              </div>
+
+              <textarea
+                v-model="questions[index]"
+                :disabled="formBusy"
+                class="question-input"
+                placeholder="Введите вопрос к защите..."
+                rows="2"
+              ></textarea>
+
+              <div
+                v-if="index < questions.length - 1"
+                class="divider"
+              ></div>
             </div>
 
+            <button
+              class="add-question-btn"
+              type="button"
+              :disabled="formBusy"
+              @click="handleAddQuestion"
+            >
+              + Добавить вопрос...
+            </button>
+          </article>
+
+          <div class="comment-field">
+            <label for="review-feedback">Комментарий преподавателя</label>
             <textarea
-              v-model="questions[index]"
-              class="question-input"
-              placeholder="Введите вопрос к защите..."
-              rows="2"
+              id="review-feedback"
+              v-model="feedbackComment"
+              :disabled="formBusy"
+              :aria-invalid="commentError !== null"
+              :aria-describedby="
+                commentError !== null ? 'comment-error' : undefined
+              "
+              class="comment-textarea"
+              placeholder="Добавьте обратную связь по работе (замечания, комментарии)..."
             ></textarea>
-
-            <div
-              v-if="index < questions.length - 1"
-              class="divider"
-            ></div>
+            <p
+              v-if="commentError !== null"
+              id="comment-error"
+              class="field-error"
+              role="alert"
+            >
+              {{ commentError }}
+            </p>
           </div>
-
-          <button
-            class="add-question-btn"
-            type="button"
-            @click="handleAddQuestion"
-          >
-            + Добавить вопрос...
-          </button>
-        </article>
-
-        <div class="comment-field">
-          <textarea
-            v-model="feedbackComment"
-            class="comment-textarea"
-            placeholder="Добавьте обратную связь по работе (замечания, комментарии)..."
-          ></textarea>
-        </div>
+        </template>
       </section>
 
       <section class="column-grade">
         <article class="card grade-card">
-          <h2 class="grade-title">Ввод оценки</h2>
-          <span class="grade-subtitle">Итоговый балл</span>
-
-          <div class="grade-input-wrapper">
-            <input
-              v-model.number="grade"
-              class="grade-input"
-              type="number"
-              min="0"
-              :max="maxGrade"
-              placeholder="0"
+          <template v-if="isReviewed">
+            <h2 class="grade-title">Сохранённая проверка</h2>
+            <AttemptResultBadge
+              class="saved-result"
+              :result="review.attempt.result"
+              :label="
+                review.attempt.result === AttemptResult.Accepted
+                  ? 'Принято'
+                  : 'Возвращено на доработку'
+              "
             />
-            <span class="grade-unit">/{{ maxGrade }}</span>
-          </div>
+            <p
+              v-if="review.attempt.grade !== undefined"
+              class="saved-grade"
+            >
+              Итоговый балл: {{ formatGrade(review.attempt.grade, 2) }} /
+              {{ maxGrade }}
+            </p>
+            <p
+              v-if="review.attempt.reviewedAt"
+              class="saved-date"
+            >
+              Проверено {{ formatDateTime(review.attempt.reviewedAt) }}
+            </p>
+          </template>
+          <template v-else>
+            <h2 class="grade-title">Ввод оценки</h2>
+            <label
+              for="review-grade"
+              class="grade-subtitle"
+              >Итоговый балл</label
+            >
 
-          <p
-            v-if="gradeError"
-            class="field-error"
-          >
-            {{ gradeError }}
-          </p>
+            <div class="grade-input-wrapper">
+              <input
+                id="review-grade"
+                v-model.number="grade"
+                :disabled="formBusy"
+                :aria-invalid="gradeError !== null"
+                :aria-describedby="
+                  gradeError !== null ? 'grade-error' : undefined
+                "
+                class="grade-input"
+                type="number"
+                min="0"
+                step="any"
+                :max="maxGrade"
+                placeholder="0"
+              />
+              <span class="grade-unit">/{{ maxGrade }}</span>
+            </div>
 
-          <button
-            class="save-grade-btn"
-            type="button"
-            @click="handleSaveGrade"
-          >
-            Сохранить оценку
-          </button>
+            <p
+              v-if="gradeError !== null"
+              id="grade-error"
+              class="field-error"
+              role="alert"
+            >
+              {{ gradeError }}
+            </p>
+            <button
+              class="save-grade-btn"
+              type="button"
+              :disabled="formBusy"
+              @click="handleDecision('accepted')"
+            >
+              {{
+                isSaving && lastAction === 'accepted'
+                  ? 'Сохранение…'
+                  : 'Принять с оценкой'
+              }}
+            </button>
+            <button
+              class="action-outline-btn return-btn"
+              type="button"
+              :disabled="formBusy"
+              @click="handleDecision('rejected')"
+            >
+              {{
+                isSaving && lastAction === 'rejected'
+                  ? 'Сохранение…'
+                  : 'Вернуть на доработку'
+              }}
+            </button>
+            <p
+              v-if="isSaving"
+              role="status"
+            >
+              Сохранение решения…
+            </p>
+            <Message
+              v-if="saveError !== null"
+              severity="error"
+            >
+              {{ saveError }}
+              <Button
+                v-if="hasConflict"
+                label="Обновить работу"
+                type="button"
+                severity="secondary"
+                @click="reload"
+              />
+              <Button
+                v-else
+                label="Повторить сохранение"
+                type="button"
+                severity="secondary"
+                :disabled="formBusy"
+                @click="retrySave"
+              />
+            </Message>
+          </template>
         </article>
       </section>
     </div>
@@ -304,6 +506,84 @@ const handleSaveGrade = (): void => {
 </template>
 
 <style scoped>
+.saved-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.saved-feedback p {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.saved-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.questions-empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.saved-grade {
+  font-weight: 700;
+}
+
+.saved-grade,
+.saved-date {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.history-title {
+  margin: 0.5rem 0;
+  font-size: var(--font-size-2xl);
+}
+
+.history-item {
+  min-width: 0;
+}
+
+.student-comment,
+.student-submission-date {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-submission-date {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.grading-state {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.grading-spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .grading-page {
   display: flex;
   flex-direction: column;
@@ -321,8 +601,8 @@ const handleSaveGrade = (): void => {
 .back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.25em;
-  padding: 0;
+  gap: 0.375rem;
+  padding: 0.375rem 0;
   border: none;
   background-color: transparent;
   color: var(--color-text-secondary);
@@ -358,9 +638,10 @@ const handleSaveGrade = (): void => {
 
 .column-student {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  width: 22.5rem;
+  min-width: 0;
 }
 
 .student-card {
@@ -399,15 +680,6 @@ const handleSaveGrade = (): void => {
   color: var(--color-text);
   font-size: 1.4375rem;
   font-weight: 700;
-}
-
-.submission-details {
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.submission-details p {
-  margin: 0.25rem 0 0;
 }
 
 .file-chip {
@@ -459,9 +731,10 @@ const handleSaveGrade = (): void => {
 
 .column-defense {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  width: 21.625rem;
+  min-width: 0;
 }
 
 .questions-card {
@@ -540,6 +813,9 @@ const handleSaveGrade = (): void => {
 }
 
 .comment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   width: 100%;
 }
 
@@ -562,7 +838,8 @@ const handleSaveGrade = (): void => {
 
 /* 3. Колонка ввода оценки */
 .column-grade {
-  width: 21.625rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .grade-card {
@@ -633,5 +910,28 @@ const handleSaveGrade = (): void => {
 
 .save-grade-btn:hover {
   background-color: var(--color-btn-primary-hover);
+}
+
+.return-btn {
+  flex: none;
+  width: 100%;
+  min-height: 2.875rem;
+}
+
+.action-outline-btn:disabled,
+.save-grade-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (width <= 64rem) {
+  .grading-workspace {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .grading-page {
+    padding: var(--page-offset-top) 1.25rem 1.25rem;
+  }
 }
 </style>

@@ -19,7 +19,6 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  openVariant: [];
   openTask: [];
 }>();
 
@@ -81,13 +80,6 @@ const deadline = computed<string>(() => {
       >
         {{ submissionLabel }}
       </RouterLink>
-      <button
-        class="active-lab-card__button active-lab-card__button--secondary"
-        type="button"
-        @click="emit('openVariant')"
-      >
-        Получить вариант
-      </button>
       <button
         class="active-lab-card__button active-lab-card__button--secondary"
         type="button"

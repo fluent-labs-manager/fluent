@@ -5,4 +5,6 @@ export interface Course {
   teacher: string;
   completedLabs: number;
   totalLabs: number;
+  earnedScore: number;
+  maxScore: number;
 }

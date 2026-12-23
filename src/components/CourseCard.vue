@@ -5,6 +5,7 @@ import { ChevronRight } from '@lucide/vue';
 import ProgressBar from 'primevue/progressbar';
 
 import type { Course } from '@/api/courses/Course.dto.ts';
+import { formatGrade } from '@/utils/GradeFormatter.ts';
 import { UserRole } from '@/types/UserRole.ts';
 import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 
@@ -46,6 +47,9 @@ const percent = computed<string>(() => formatPercent(progress.value));
 
     <!-- прижат к низу, чтобы у карточек одной высоты прогресс стоял на одном уровне -->
     <div class="course-card__progress">
+      <p class="course-card__score">
+        Баллы: {{ formatGrade(course.earnedScore, 1) }} / {{ course.maxScore }}
+      </p>
       <div class="course-card__stats">
         <span class="course-card__label">{{ progressLabel }}</span>
         <span class="course-card__value">
@@ -114,6 +118,12 @@ const percent = computed<string>(() => formatPercent(progress.value));
   flex-direction: column;
   gap: 0.625rem;
   margin-top: auto;
+}
+
+.course-card__score {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 700;
 }
 
 .course-card__stats {

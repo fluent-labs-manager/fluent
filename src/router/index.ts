@@ -79,13 +79,22 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'grading',
+        name: 'grading-history',
+        component: () => import('@/views/TeacherReviewHistoryPage.vue'),
+        meta: { roles: [UserRole.Teacher] },
+      },
+      {
+        path: 'grading/:attemptId',
         name: 'grading',
         component: () => import('@/views/TeacherGradingPage.vue'),
         props: (route) => ({
-          reviewId:
-            route.query.review === undefined
+          fromHistory: route.query.from === 'history',
+          historySearch: typeof route.query.q === 'string' ? route.query.q : '',
+          attemptId:
+            route.params.attemptId === '' ||
+            route.params.attemptId === undefined
               ? null
-              : (parseLabId(route.query.review) ?? -1),
+              : Number(route.params.attemptId),
         }),
         meta: { roles: [UserRole.Teacher] },
       },

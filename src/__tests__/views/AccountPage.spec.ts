@@ -144,16 +144,15 @@ describe('AccountPage', () => {
       expect(links[0]?.text()).toContain('1 / 3');
     });
 
-    it('показывает сводку по лабораторным и средний балл семестра', async () => {
+    it('показывает сводку по лабораторным без общего среднего балла', async () => {
       const wrapper = await mountPage();
 
       expect(statsOf(wrapper)).toEqual([
         ['Сдано работ', '3 из 5', '60% общего плана'],
-        ['Средний балл', '4,50 / 5', 'за текущий семестр'],
       ]);
     });
 
-    it('без оценок в семестре показывает прочерк вместо среднего балла', async () => {
+    it('не показывает общий средний балл и без оценок', async () => {
       mockedGetSemesters.mockResolvedValue(
         structuredClone(semestersFixture).map((semester) =>
           semester.isCurrent ? { ...semester, averageGrade: null } : semester,
@@ -161,11 +160,7 @@ describe('AccountPage', () => {
       );
       const wrapper = await mountPage();
 
-      expect(statsOf(wrapper)[1]).toEqual([
-        'Средний балл',
-        '—',
-        'оценок пока нет',
-      ]);
+      expect(wrapper.text()).not.toContain('Средний балл');
     });
 
     it('не показывает ссылку «Все дисциплины»', async () => {

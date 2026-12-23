@@ -33,7 +33,7 @@ export default mergeConfig(
       },
       environment: 'jsdom',
       setupFiles: ['src/__tests__/setup.ts'],
-      exclude: [...configDefaults.exclude, 'e2e/**'],
+      exclude: [...configDefaults.exclude, 'e2e/**', 'browser-tests/**'],
       root: fileURLToPath(new URL('./', import.meta.url)),
     },
   }),

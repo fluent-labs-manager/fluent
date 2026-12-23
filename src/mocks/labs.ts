@@ -2,13 +2,15 @@ import type { Lab } from '@/api/labs/Lab.dto.ts';
 import { LabStatus } from '@/types/LabStatus.ts';
 import { toIsoDateTime } from '@/utils/IsoDateTime.ts';
 
-// данные для заглушки из src/api/labs/LabsApi.ts. Ключ — id дисциплины из
+// Начальные фикстуры; изменяемое состояние принадлежит labReviewStore.
+// Ключ — id дисциплины из
 // src/mocks/courses.ts, у дисциплин без записи лабораторных нет
 export const courseLabs: Partial<Record<number, Lab[]>> = {
   1: [
     {
       id: 101,
       number: 1,
+      maxGrade: 5,
       title: 'Концептуальное ТЗ',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-10-05T23:59:00+03:00'),
@@ -19,6 +21,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 102,
       number: 2,
+      maxGrade: 10,
       title: 'Создание пользовательских интерфейсов',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-10-15T23:59:00+03:00'),
@@ -27,6 +30,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 103,
       number: 3,
+      maxGrade: 15,
       title: 'Интеграция API',
       status: LabStatus.Locked,
       deadline: toIsoDateTime('2026-10-29T23:59:00+03:00'),
@@ -38,6 +42,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 201,
       number: 1,
+      maxGrade: 5,
       title: 'Перцептрон Розенблатта',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-09-22T23:59:00+03:00'),
@@ -48,6 +53,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 202,
       number: 2,
+      maxGrade: 10,
       title: 'Градиентный спуск',
       status: LabStatus.PendingReview,
       deadline: toIsoDateTime('2026-10-06T23:59:00+03:00'),
@@ -57,6 +63,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 203,
       number: 3,
+      maxGrade: 15,
       title: 'Обучение многослойного перцептрона',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-10-20T23:59:00+03:00'),
@@ -65,6 +72,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 204,
       number: 4,
+      maxGrade: 20,
       title: 'Свёрточные сети',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-11-03T23:59:00+03:00'),
@@ -76,6 +84,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 301,
       number: 1,
+      maxGrade: 5,
       title: 'Процессы и потоки',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-09-18T23:59:00+03:00'),
@@ -86,6 +95,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 302,
       number: 2,
+      maxGrade: 10,
       title: 'Планировщик задач',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-10-02T23:59:00+03:00'),
@@ -99,6 +109,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 401,
       number: 1,
+      maxGrade: 5,
       title: 'Проектирование схемы данных',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-09-15T23:59:00+03:00'),
@@ -109,6 +120,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 402,
       number: 2,
+      maxGrade: 10,
       title: 'Нормализация',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-09-25T23:59:00+03:00'),
@@ -119,6 +131,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 403,
       number: 3,
+      maxGrade: 15,
       title: 'SQL-запросы',
       status: LabStatus.Submitted,
       deadline: toIsoDateTime('2026-10-03T23:59:00+03:00'),
@@ -129,6 +142,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 404,
       number: 4,
+      maxGrade: 20,
       title: 'Индексы и планы выполнения запросов',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-10-18T23:59:00+03:00'),
@@ -137,6 +151,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 405,
       number: 5,
+      maxGrade: 10,
       title: 'Транзакции',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-10-28T23:59:00+03:00'),
@@ -145,6 +160,7 @@ export const courseLabs: Partial<Record<number, Lab[]>> = {
     {
       id: 406,
       number: 6,
+      maxGrade: 15,
       title: 'Хранимые процедуры и триггеры',
       status: LabStatus.NotSubmitted,
       deadline: toIsoDateTime('2026-11-10T23:59:00+03:00'),

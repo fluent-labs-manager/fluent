@@ -18,6 +18,7 @@ function notSubmitted(number: number, date: string): SelectableLab {
     number,
     title: `Работа ${String(number)}`,
     status: LabStatus.NotSubmitted,
+    maxGrade: 10,
     deadline: deadline(date),
     variant: number,
   };
@@ -29,6 +30,7 @@ function submitted(number: number): SelectableLab {
     number,
     title: `Работа ${String(number)}`,
     status: LabStatus.Submitted,
+    maxGrade: 10,
     deadline: deadline('2026-09-01'),
     variant: number,
     grade: 5,
@@ -43,6 +45,7 @@ describe('isSelectableLab', () => {
       number: 1,
       title: 'Работа 1',
       status: LabStatus.Locked,
+      maxGrade: 10,
       deadline: deadline('2026-11-01'),
     };
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 
 import { ChevronLeft, RotateCw } from '@lucide/vue';
@@ -7,6 +7,10 @@ import Button from 'primevue/button';
 import ProgressBar from 'primevue/progressbar';
 import Textarea from 'primevue/textarea';
 
+import SubmissionLinks from '@/components/SubmissionLinks.vue';
+import { normalizeSubmissionLinks } from '@/utils/SubmissionLinks.ts';
+import { withdrawLabAttemptStub } from '@/api/labs/LabsApi.ts';
+import { ApiRequestError } from '@/utils/ApiResolver.ts';
 import FileDropzone from '@/components/FileDropzone.vue';
 import LabAttemptCard from '@/components/LabAttemptCard.vue';
 import LabStatusBar from '@/components/LabStatusBar.vue';
@@ -23,11 +27,6 @@ const props = defineProps<{
   labId: number;
 }>();
 
-const { submission, isLoading, error, reload } = useLabSubmission(
-  () => props.courseId,
-  () => props.labId,
-);
-
 const {
   progress,
   isSubmitting,
@@ -38,6 +37,22 @@ const {
   () => props.courseId,
   () => props.labId,
 );
+
+const linksText = ref('');
+const linksError = ref<string | null>(null);
+const isWithdrawing = ref(false);
+const withdrawError = ref<string | null>(null);
+let withdrawalGeneration = 0;
+onScopeDispose(() => {
+  withdrawalGeneration += 1;
+});
+
+const { submission, isLoading, error, reload, applySubmission } =
+  useLabSubmission(
+    () => props.courseId,
+    () => props.labId,
+    () => !isSubmitting.value && !isWithdrawing.value,
+  );
 
 useStrayFileDropGuard();
 
@@ -70,6 +85,11 @@ watch(
   () => {
     selectedFile.value = null;
     comment.value = '';
+    linksText.value = '';
+    linksError.value = null;
+    withdrawalGeneration += 1;
+    isWithdrawing.value = false;
+    withdrawError.value = null;
     fileError.value = null;
   },
 );
@@ -89,19 +109,75 @@ function removeFile(): void {
 }
 
 async function submitWork(): Promise<void> {
-  if (selectedFile.value === null) {
+  let links: string[];
+  try {
+    links = normalizeSubmissionLinks(linksText.value.split(/\r?\n/));
+  } catch (error) {
+    linksError.value =
+      error instanceof Error ? error.message : 'Некорректные ссылки';
+    return;
+  }
+  linksError.value = null;
+  if (selectedFile.value === null && links.length === 0) {
+    linksError.value = 'Прикрепите файл или добавьте ссылку';
     return;
   }
   const text = comment.value.trim();
   // null — не отправилось или, пока файл грузился, открыли другую работу
-  const result = await submit(selectedFile.value, text === '' ? null : text);
+  const result = await submit(
+    selectedFile.value,
+    text === '' ? null : text,
+    links,
+  );
 
   if (result === null) {
     return;
   }
-  submission.value = result;
+  applySubmission(result);
   selectedFile.value = null;
   comment.value = '';
+  linksText.value = '';
+}
+
+async function withdrawWork(): Promise<void> {
+  const attempt = latestAttempt.value;
+  if (
+    isWithdrawing.value ||
+    attempt === null ||
+    lab.value?.status !== LabStatus.PendingReview
+  ) {
+    return;
+  }
+  const generation = withdrawalGeneration;
+  isWithdrawing.value = true;
+  withdrawError.value = null;
+  try {
+    const result = await withdrawLabAttemptStub(
+      props.courseId,
+      props.labId,
+      attempt.id,
+    );
+    if (generation !== withdrawalGeneration) {
+      return;
+    }
+    applySubmission(result);
+    linksText.value = (attempt.links ?? []).join('\n');
+    comment.value = attempt.comment ?? '';
+  } catch (error) {
+    if (generation === withdrawalGeneration) {
+      withdrawError.value =
+        error instanceof ApiRequestError
+          ? error.message
+          : 'Не удалось отозвать работу';
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void reload();
+      }
+    }
+  } finally {
+    if (generation === withdrawalGeneration) {
+      isWithdrawing.value = false;
+    }
+  }
 }
 
 function retry(): void {
@@ -192,7 +268,10 @@ function retry(): void {
               @remove="removeFile"
             />
             <template v-else>
-              <FileDropzone @select="selectFile" />
+              <FileDropzone
+                :disabled="isSubmitting"
+                @select="selectFile"
+              />
               <p
                 v-if="fileError !== null"
                 class="lab-submission-page__file-error"
@@ -201,6 +280,25 @@ function retry(): void {
                 {{ fileError }}
               </p>
             </template>
+            <label class="lab-submission-page__field">
+              <span class="lab-submission-page__label"
+                >Ссылки на работу (GitHub, Colab и другие)</span
+              >
+              <Textarea
+                v-model="linksText"
+                class="lab-submission-page__links"
+                :disabled="isSubmitting"
+                rows="3"
+                placeholder="Одна ссылка на строку, например https://github.com/user/repo"
+              />
+            </label>
+            <p
+              v-if="linksError !== null"
+              class="lab-submission-page__file-error"
+              role="alert"
+            >
+              {{ linksError }}
+            </p>
             <label class="lab-submission-page__field">
               <span class="lab-submission-page__label">
                 Комментарий к работе
@@ -220,7 +318,12 @@ function retry(): void {
             >
               <div class="lab-submission-page__upload-header">
                 <span class="lab-submission-page__upload-label">
-                  Загрузка файла… {{ progress }}%
+                  {{
+                    selectedFile === null
+                      ? 'Отправка работы…'
+                      : 'Загрузка файла…'
+                  }}
+                  {{ progress }}%
                 </span>
                 <!-- при плохой связи загрузка может тянуться долго: её можно
                      прервать, файл и комментарий останутся -->
@@ -255,19 +358,24 @@ function retry(): void {
               </button>
             </div>
             <div class="lab-submission-page__actions">
-              <!-- без выбранного файла отправлять нечего, а во время загрузки —
+              <!-- без файла или ссылки отправлять нечего, а во время загрузки —
                    второй раз нельзя -->
               <Button
                 class="lab-submission-page__button lab-submission-page__button--primary"
                 type="submit"
-                :disabled="selectedFile === null || isSubmitting"
+                :disabled="
+                  (selectedFile === null && linksText.trim() === '') ||
+                  isSubmitting
+                "
                 label="Отправить работу на проверку"
               />
             </div>
           </form>
 
           <template v-else-if="latestAttempt !== null">
+            <SubmissionLinks :links="latestAttempt.links" />
             <SubmittedFileCard
+              v-if="latestAttempt.file !== null"
               :file="latestAttempt.file"
               :uploaded-at="latestAttempt.submittedAt"
             />
@@ -276,6 +384,19 @@ function retry(): void {
               class="lab-submission-page__note"
             >
               Ваш комментарий: {{ latestAttempt.comment }}
+            </p>
+            <Button
+              v-if="lab.status === LabStatus.PendingReview"
+              type="button"
+              :disabled="isWithdrawing"
+              :label="isWithdrawing ? 'Отзыв…' : 'Отозвать работу'"
+              @click="withdrawWork"
+            />
+            <p
+              v-if="withdrawError !== null"
+              role="alert"
+            >
+              {{ withdrawError }}
             </p>
           </template>
         </section>
@@ -420,6 +541,7 @@ function retry(): void {
   font-weight: 500;
 }
 
+.lab-submission-page__links,
 .lab-submission-page__comment {
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--color-border);
@@ -431,11 +553,13 @@ function retry(): void {
   resize: vertical;
 }
 
+.lab-submission-page__links:disabled,
 .lab-submission-page__comment:disabled {
   background-color: var(--color-muted-surface);
   color: var(--color-text-secondary);
 }
 
+.lab-submission-page__links:focus,
 .lab-submission-page__comment:focus {
   border-color: var(--color-accent);
   outline: none;

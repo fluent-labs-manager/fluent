@@ -151,7 +151,7 @@ describe('YourCoursesPage', () => {
       const wrapper = await mountPage();
       const summary = wrapper.find('.semester-progress').text();
       expect(summary).toContain('3 из 5 лабораторных выполнены');
-      expect(summary).toContain('средний балл 4,50');
+      expect(summary).not.toContain('средний балл');
       expect(summary).toContain('60%');
     });
 
@@ -164,7 +164,7 @@ describe('YourCoursesPage', () => {
       const wrapper = await mountPage();
       const summary = wrapper.find('.semester-progress').text();
 
-      expect(summary).toContain('оценок пока нет');
+      expect(summary).not.toContain('оценок пока нет');
       expect(summary).not.toContain('средний балл');
     });
 

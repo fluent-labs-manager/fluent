@@ -45,6 +45,7 @@ function createLab(
     id: number,
     number,
     title: `Работа ${String(number)}`,
+    maxGrade: 10,
     deadline: toIsoDateTime('2026-10-15T23:59:00+03:00'),
   };
 
@@ -325,6 +326,7 @@ describe('CourseLabsViewingPage', () => {
           number: 1,
           title: 'Работа 1',
           status: LabStatus.Submitted,
+          maxGrade: 10,
           deadline: deadline('2026-09-20'),
           variant: 10,
           grade: 5,
@@ -335,6 +337,7 @@ describe('CourseLabsViewingPage', () => {
           number: 2,
           title: 'Работа 2',
           status: LabStatus.NotSubmitted,
+          maxGrade: 10,
           deadline: deadline('2026-10-20'),
           variant: 20,
         },
@@ -343,6 +346,7 @@ describe('CourseLabsViewingPage', () => {
           number: 3,
           title: 'Работа 3',
           status: LabStatus.NotSubmitted,
+          maxGrade: 10,
           deadline: deadline('2026-10-10'),
           variant: 30,
         },
@@ -351,6 +355,7 @@ describe('CourseLabsViewingPage', () => {
           number: 4,
           title: 'Работа 4',
           status: LabStatus.NotSubmitted,
+          maxGrade: 10,
           deadline: deadline('2026-09-30'),
           variant: 40,
         },
@@ -360,6 +365,7 @@ describe('CourseLabsViewingPage', () => {
           number: 6,
           title: 'Работа 6',
           status: LabStatus.PendingReview,
+          maxGrade: 10,
           deadline: deadline('2026-09-28'),
           variant: 60,
           submittedAt: deadline('2026-09-27'),
@@ -533,12 +539,11 @@ describe('CourseLabsViewingPage', () => {
       expect(wrapper.find('.active-lab-card__variant-value').text()).toBe('42');
     });
 
-    it('кнопки «Получить вариант» и «Открыть задание» доступны', async () => {
+    it('кнопка «Открыть задание» доступна', async () => {
       const wrapper = await mountPage();
       const buttons = wrapper.findAll('button.active-lab-card__button');
 
       expect(buttons.map((button) => button.text())).toEqual([
-        'Получить вариант',
         'Открыть задание',
       ]);
       buttons.forEach((button) => {
@@ -565,7 +570,7 @@ describe('CourseLabsViewingPage', () => {
         wrapper
           .findAll('.active-lab-card__button')
           .map((button) => button.text()),
-      ).toEqual(['Сдать работу', 'Получить вариант', 'Открыть задание']);
+      ).toEqual(['Сдать работу', 'Открыть задание']);
     });
 
     it('основным цветом выделена только кнопка сдачи', async () => {
@@ -576,20 +581,6 @@ describe('CourseLabsViewingPage', () => {
           .findAll('.active-lab-card__button--primary')
           .map((button) => button.text()),
       ).toEqual(['Сдать работу']);
-    });
-
-    it('«Получить вариант» ничего не запрашивает и не меняет страницу', async () => {
-      const wrapper = await mountPage();
-      const html = wrapper.html();
-
-      await wrapper
-        .findAll('.active-lab-card__button')
-        .find((button) => button.text() === 'Получить вариант')
-        ?.trigger('click');
-      await flushPromises();
-
-      expect(mockedGetCourseLabs).toHaveBeenCalledTimes(1);
-      expect(wrapper.html()).toBe(html);
     });
   });
 

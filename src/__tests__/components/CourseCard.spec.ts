@@ -11,6 +11,8 @@ const course: Course = {
   teacher: 'Преподаватель',
   completedLabs: 2,
   totalLabs: 3,
+  earnedScore: 4.2,
+  maxScore: 30,
 };
 
 function mountCard(

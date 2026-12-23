@@ -106,6 +106,39 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  code-browser-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: code-linting
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare action environment
+        uses: ./.github/actions/setup-node
+
+      - name: Install Playwright browser
+        run: npm run test:e2e:install -- --with-deps ${{ matrix.browser }}
+
+      - name: Run lab submission and review tests
+        run: npm run test:api -- --project=${{ matrix.browser }} --workers=2 --forbid-only --reporter=github,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          VITE_SENTRY_DSN_URL: ''
+
+      - name: Upload browser test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-${{ matrix.browser }}
+          path: playwright-report
+          if-no-files-found: warn
+          retention-days: 7
+
   create-build:
     environment: ci
     timeout-minutes: 5
@@ -113,6 +146,7 @@ jobs:
     needs:
       - code-unit-testing
       - code-e2e-testing
+      - code-browser-testing
 
     if: github.event_name == 'pull_request'
 
@@ -136,6 +170,7 @@ jobs:
     needs:
       - code-unit-testing
       - code-e2e-testing
+      - code-browser-testing
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 

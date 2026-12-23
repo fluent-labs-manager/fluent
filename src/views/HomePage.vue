@@ -9,7 +9,7 @@ import HomeScheduleItem from '@/components/HomeScheduleItem.vue';
 import SemesterProgress from '@/components/SemesterProgress.vue';
 import { useHomeSummary } from '@/composables/useHomeSummary.ts';
 import { useUserStore } from '@/stores/user.ts';
-import { formatGrade } from '@/utils/GradeFormatter.ts';
+import { formatDateTime } from '@/utils/DateFormatter.ts';
 import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 
 const userStore = useUserStore();
@@ -41,16 +41,7 @@ const total = computed(
       0,
     ) ?? 0,
 );
-const averageGrade = computed(() => semester.value?.averageGrade ?? null);
 const stats = computed(() => [
-  {
-    label: 'Успеваемость',
-    value:
-      averageGrade.value === null
-        ? '—'
-        : `${formatGrade(averageGrade.value)} / 5,0`,
-    note: 'Средний балл за семестр',
-  },
   {
     label: 'Дедлайны (7 дн)',
     value: dueSoon.value,
@@ -176,7 +167,7 @@ function retry(): void {
           :to="{ name: 'review-queue' }"
         >
           <div>
-            <h2>Очередь на защиту</h2>
+            <h2>Очередь проверок</h2>
             <p class="home-page__note">Работ на проверку: {{ queue.length }}</p>
           </div>
           <ChevronRight
@@ -201,7 +192,7 @@ function retry(): void {
           v-for="item in queue"
           :key="item.id"
           class="home-page__row"
-          :to="{ name: 'grading', query: { review: item.id } }"
+          :to="{ name: 'grading', params: { attemptId: item.id } }"
         >
           <div>
             <h2>{{ item.studentName }} · ЛР №{{ item.labNumber }}</h2>
@@ -209,7 +200,7 @@ function retry(): void {
               {{ item.courseTitle }} · {{ item.studentGroup }}
             </p>
             <p class="home-page__note">
-              {{ item.labTitle }} · {{ item.submittedAt }}
+              {{ item.labTitle }} · {{ formatDateTime(item.submittedAt) }}
             </p>
           </div>
           <ChevronRight
@@ -290,7 +281,7 @@ function retry(): void {
 .home-page__counts {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .home-page__counts {

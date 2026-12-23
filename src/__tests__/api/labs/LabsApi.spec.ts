@@ -5,12 +5,95 @@ import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
 import { MOCK_DELAY_MS } from '@/mocks/mockMode.ts';
 import { AttemptResult } from '@/types/AttemptResult.ts';
 import { LabStatus } from '@/types/LabStatus.ts';
+import type { StudentLab } from '@/mocks/labReviewStore.ts';
+import type { Lab } from '@/api/labs/Lab.dto.ts';
+import type { LabReview } from '@/api/labs/LabReview.dto.ts';
+import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
+
+// jsdom не реализует IndexedDB. Здесь проверяется API над той же моделью;
+// реальные транзакции и Blob проверяются в browser-tests/lab-review-api.spec.ts.
+vi.mock('@/mocks/labReviewRepository.ts', async () => {
+  const { createLabReviewStore } = await import('@/mocks/labReviewStore.ts');
+  let store = createLabReviewStore();
+  const files = new Map<number, Blob>();
+  return {
+    resetLabReviewFixtures: (): Promise<void> => {
+      store = createLabReviewStore();
+      files.clear();
+      return Promise.resolve();
+    },
+    labReviewRepository: {
+      getCourseLabs: (
+        courseId: number,
+      ): Promise<import('@/api/labs/CourseLabs.dto.ts').CourseLabs> =>
+        Promise.resolve(store.getCourseLabs(courseId)),
+      getSubmission: (
+        courseId: number,
+        labId: number,
+      ): Promise<LabSubmission> =>
+        Promise.resolve(store.getSubmission(courseId, labId)),
+      getLab: (courseId: number, labId: number): Promise<StudentLab> =>
+        Promise.resolve(store.getLab(courseId, labId)),
+      getLabs: (courseId: number): Promise<Lab[]> =>
+        Promise.resolve(store.getLabs(courseId)),
+      getQueue: (courseId?: number): Promise<ReviewQueueItem[]> =>
+        Promise.resolve(
+          store
+            .getQueue()
+            .filter(
+              (item) => courseId === undefined || item.courseId === courseId,
+            ),
+        ),
+      getHistory: (): Promise<
+        import('@/api/labs/ReviewHistory.dto.ts').ReviewHistoryItem[]
+      > => Promise.resolve(store.getHistory()),
+      getReview: (attemptId: number): Promise<LabReview> =>
+        Promise.resolve(store.getReview(attemptId)),
+      review: (
+        attemptId: number,
+        decision: import('@/api/labs/LabReview.dto.ts').LabReviewDecision,
+      ): Promise<LabReview> =>
+        Promise.resolve(store.review(attemptId, decision)),
+      getFile: (attemptId: number): Promise<Blob | undefined> =>
+        Promise.resolve(files.get(attemptId)),
+      submit: (
+        courseId: number,
+        labId: number,
+        file: File | null,
+        comment: string | null,
+        submittedAt: import('@/types/IsoDateTime.ts').IsoDateTime,
+        signal?: AbortSignal,
+        links: string[] = [],
+      ): Promise<LabSubmission> => {
+        signal?.throwIfAborted();
+        const record = store.submit(
+          courseId,
+          labId,
+          file === null ? null : { name: file.name, size: file.size },
+          comment,
+          submittedAt,
+          undefined,
+          links,
+        );
+        if (file !== null) {
+          files.set(record.attempts.at(-1)?.id ?? -1, file);
+        }
+        return Promise.resolve({
+          course: store.getCourse(courseId),
+          lab: record.lab,
+          attempts: record.attempts,
+        });
+      },
+    },
+  };
+});
 
 // проверяем режимы заглушки и поиск работы по адресу страницы
 describe('getLabSubmissionStub', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
+    await (await import('@/api/labs/LabsApi.ts')).resetLabsMockStub();
   });
 
   afterEach(() => {
@@ -79,10 +162,10 @@ describe('submitLabAttemptStub', () => {
   let SubmitError: typeof ApiRequestError;
 
   beforeEach(async () => {
-    vi.resetModules();
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
     vi.setSystemTime(new Date('2026-10-24T16:40:00+03:00'));
     api = await import('@/api/labs/LabsApi.ts');
+    await api.resetLabsMockStub();
     SubmitError = (await import('@/utils/ApiResolver.ts')).ApiRequestError;
   });
 
@@ -161,6 +244,40 @@ describe('submitLabAttemptStub', () => {
       LabStatus.PendingReview,
     );
     expect(submission.attempts).toHaveLength(3);
+  });
+
+  it('отправленная попытка попадает в общую очередь преподавателя', async () => {
+    const submission = (await submit(1, 102)) as LabSubmission;
+    const queuePromise = api.getReviewQueueStub();
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    expect(await queuePromise).toContainEqual(
+      expect.objectContaining({
+        id: submission.attempts.at(-1)?.id,
+        studentId: 1,
+        courseId: 1,
+        labId: 102,
+      }),
+    );
+  });
+
+  it('параллельные загрузки создают только одну попытку', async () => {
+    const results = [
+      api.submitLabAttemptStub(1, 102, file, null),
+      api.submitLabAttemptStub(1, 102, file, null),
+    ].map((promise) =>
+      promise.then(
+        (value) => value,
+        (error: unknown) => error,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    const settled = await Promise.all(results);
+    expect(
+      settled.filter((value) => value instanceof SubmitError),
+    ).toHaveLength(1);
+    const submissionPromise = api.getLabSubmissionStub(1, 102);
+    await vi.advanceTimersByTimeAsync(MOCK_DELAY_MS);
+    expect((await submissionPromise).attempts).toHaveLength(3);
   });
 
   it('второй раз ту же работу не отправить', async () => {

@@ -1,0 +1,12 @@
+{
+  "extends": "../e2e/tsconfig.json",
+  "include": ["./**/*"],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../src/*"]
+    },
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node", "vite/client"]
+  }
+}

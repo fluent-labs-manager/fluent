@@ -40,6 +40,7 @@ describe('useLabAttemptSubmit', () => {
       'Комментарий',
       expect.any(Function),
       expect.any(AbortSignal),
+      [],
     );
     expect(isSubmitting.value).toBe(true);
     expect(progress.value).toBe(60);

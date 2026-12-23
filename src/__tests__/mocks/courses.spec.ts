@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { semesters } from '@/mocks/courses.ts';
+import { createLabReviewStore } from '@/mocks/labReviewStore.ts';
+const semesters = createLabReviewStore().getSemesters();
 import { courseLabs } from '@/mocks/labs.ts';
 import { LabStatus } from '@/types/LabStatus.ts';
 

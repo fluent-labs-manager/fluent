@@ -8,6 +8,8 @@ import type { CourseLabs } from '@/api/labs/CourseLabs.dto.ts';
 import type { CourseGradebook } from '@/api/gradebook/CourseGradebook.dto.ts';
 import type { LabSubmission } from '@/api/labs/LabSubmission.dto.ts';
 import type { User } from '@/api/users/User.dto.ts';
+import type { LabReview } from '@/api/labs/LabReview.dto.ts';
+import type { ReviewQueueItem } from '@/api/labs/ReviewQueue.dto.ts';
 import { UserRole } from '@/types/UserRole.ts';
 import { AttemptResult } from '@/types/AttemptResult.ts';
 import { BarsSection } from '@/types/BarsSection.ts';
@@ -72,6 +74,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель А',
         completedLabs: 1,
         totalLabs: 3,
+        earnedScore: 4.2,
+        maxScore: 30,
       },
       {
         id: 12,
@@ -79,6 +83,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель Б',
         completedLabs: 2,
         totalLabs: 2,
+        earnedScore: 4.2,
+        maxScore: 20,
       },
     ],
   },
@@ -94,6 +100,8 @@ export const semestersFixture: Semester[] = [
         teacher: 'Преподаватель В',
         completedLabs: 4,
         totalLabs: 4,
+        earnedScore: 4.2,
+        maxScore: 40,
       },
     ],
   },
@@ -106,6 +114,8 @@ export const courseLabsFixture: CourseLabs = {
     teacher: 'Преподаватель А',
     completedLabs: 1,
     totalLabs: 3,
+    earnedScore: 4.2,
+    maxScore: 30,
   },
   labs: [
     {
@@ -113,6 +123,7 @@ export const courseLabsFixture: CourseLabs = {
       number: 1,
       title: 'Работа А',
       status: LabStatus.Submitted,
+      maxGrade: 10,
       deadline: toIsoDateTime('2026-10-05T23:59:00+03:00'),
       variant: 7,
       grade: 4.2,
@@ -123,6 +134,7 @@ export const courseLabsFixture: CourseLabs = {
       number: 2,
       title: 'Работа Б',
       status: LabStatus.NotSubmitted,
+      maxGrade: 10,
       deadline: toIsoDateTime('2026-10-15T23:59:00+03:00'),
       variant: 42,
     },
@@ -131,6 +143,7 @@ export const courseLabsFixture: CourseLabs = {
       number: 3,
       title: 'Работа В',
       status: LabStatus.Locked,
+      maxGrade: 10,
       deadline: toIsoDateTime('2026-10-29T23:59:00+03:00'),
     },
   ],
@@ -178,6 +191,7 @@ export const labSubmissionFixture: LabSubmission = {
     number: 2,
     title: 'Работа Б',
     status: LabStatus.NotSubmitted,
+    maxGrade: 10,
     deadline: toIsoDateTime('2026-10-15T23:59:00+03:00'),
     variant: 42,
   },
@@ -201,4 +215,58 @@ export const labSubmissionFixture: LabSubmission = {
       result: AttemptResult.Rejected,
     },
   ],
+};
+
+export const reviewQueueFixture: ReviewQueueItem[] = [
+  {
+    id: 501,
+    studentId: 100,
+    studentName: 'Тестовый Студент',
+    studentGroup: 'P0000',
+    courseId: 11,
+    courseTitle: 'Курс А',
+    labId: 2,
+    labNumber: 2,
+    labTitle: 'Работа Б',
+    submittedAt: toIsoDateTime('2026-11-19T12:00:00+03:00'),
+  },
+  {
+    id: 502,
+    studentId: 101,
+    studentName: 'Другой Студент',
+    studentGroup: 'P0001',
+    courseId: 12,
+    courseTitle: 'Курс Б',
+    labId: 3,
+    labNumber: 1,
+    labTitle: 'Работа В',
+    submittedAt: toIsoDateTime('2026-11-18T10:00:00+03:00'),
+  },
+];
+
+export const labReviewFixture: LabReview = {
+  courseId: 11,
+  courseTitle: 'Курс А',
+  student: studentFixture,
+  lab: {
+    id: 2,
+    number: 2,
+    title: 'Работа Б',
+    deadline: toIsoDateTime('2026-11-20T23:59:00+03:00'),
+    variant: 42,
+    maxGrade: 10,
+    status: LabStatus.PendingReview,
+    submittedAt: toIsoDateTime('2026-11-19T12:00:00+03:00'),
+  },
+  attempt: {
+    id: 501,
+    number: 3,
+    submittedAt: toIsoDateTime('2026-11-19T12:00:00+03:00'),
+    file: { name: 'otchet.pdf', size: 1000 },
+    comment: 'Исправлено',
+    teacherComment: null,
+    result: AttemptResult.Pending,
+  },
+  attempts: [],
+  maxGrade: 10,
 };

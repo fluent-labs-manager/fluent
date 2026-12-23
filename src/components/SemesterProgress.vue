@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 
 import type { Semester } from '@/api/semesters/Semester.dto.ts';
-import { formatGrade } from '@/utils/GradeFormatter.ts';
 import { formatPercent, getPercent } from '@/utils/ProgressPercentage.ts';
 
 const props = defineProps<{
@@ -20,12 +19,6 @@ const totalLabs = computed<number>(() =>
 const percent = computed<string>(() =>
   formatPercent(getPercent(completedLabs.value, totalLabs.value)),
 );
-
-const gradeSummary = computed<string>(() =>
-  props.semester.averageGrade === null
-    ? 'оценок пока нет'
-    : `средний балл ${formatGrade(props.semester.averageGrade)}`,
-);
 </script>
 
 <template>
@@ -33,8 +26,7 @@ const gradeSummary = computed<string>(() =>
     <div class="semester-progress__info">
       <h2 class="semester-progress__title">Прогресс семестра</h2>
       <p class="semester-progress__details">
-        {{ completedLabs }} из {{ totalLabs }} лабораторных выполнены ·
-        {{ gradeSummary }}
+        {{ completedLabs }} из {{ totalLabs }} лабораторных выполнены
       </p>
     </div>
     <span class="semester-progress__percent">{{ percent }} выполнено</span>

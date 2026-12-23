@@ -247,7 +247,7 @@ describe('LabSubmissionPage', () => {
       expect(wrapper.find('.file-dropzone').text()).toContain(
         'Перетащите файл или выберите',
       );
-      expect(wrapper.find('textarea').exists()).toBe(true);
+      expect(wrapper.find('.lab-submission-page__comment').exists()).toBe(true);
       expect(wrapper.text()).toContain('Комментарий к работе');
     });
 
@@ -324,14 +324,19 @@ describe('LabSubmissionPage', () => {
 
     it('при переходе к другой работе файл и комментарий сбрасываются', async () => {
       const wrapper = await mountWithFile();
-      await wrapper.find('textarea').setValue('Исправил формы.');
+      await wrapper
+        .find('.lab-submission-page__comment')
+        .setValue('Исправил формы.');
 
       await wrapper.setProps({ courseId: 11, labId: 4 });
       await flushPromises();
 
       expect(wrapper.find('.file-dropzone').exists()).toBe(true);
       expect(
-        (wrapper.find('textarea').element as HTMLTextAreaElement).value,
+        (
+          wrapper.find('.lab-submission-page__comment')
+            .element as HTMLTextAreaElement
+        ).value,
       ).toBe('');
     });
   });
@@ -399,7 +404,9 @@ describe('LabSubmissionPage', () => {
     it('отправляет выбранный файл и комментарий без лишних пробелов', async () => {
       createPendingSubmit();
       const wrapper = await mountWithFile();
-      await wrapper.find('textarea').setValue('  Исправил формы.  ');
+      await wrapper
+        .find('.lab-submission-page__comment')
+        .setValue('  Исправил формы.  ');
 
       await wrapper.find('form').trigger('submit');
 
@@ -410,13 +417,14 @@ describe('LabSubmissionPage', () => {
         'Исправил формы.',
         expect.any(Function),
         expect.any(AbortSignal),
+        [],
       );
     });
 
     it('пустой комментарий не отправляет', async () => {
       createPendingSubmit();
       const wrapper = await mountWithFile();
-      await wrapper.find('textarea').setValue('   ');
+      await wrapper.find('.lab-submission-page__comment').setValue('   ');
 
       await wrapper.find('form').trigger('submit');
 
@@ -440,14 +448,18 @@ describe('LabSubmissionPage', () => {
       expect(
         wrapper.find('button[type="submit"]').attributes('disabled'),
       ).toBeDefined();
-      expect(wrapper.find('textarea').attributes('disabled')).toBeDefined();
+      expect(
+        wrapper.find('.lab-submission-page__comment').attributes('disabled'),
+      ).toBeDefined();
       expect(wrapper.find('.submitted-file-card__remove').exists()).toBe(false);
     });
 
     it('«Отменить загрузку» прерывает отправку, а файл и комментарий остаются', async () => {
       const pending = createPendingSubmit();
       const wrapper = await mountWithFile();
-      await wrapper.find('textarea').setValue('Исправил формы.');
+      await wrapper
+        .find('.lab-submission-page__comment')
+        .setValue('Исправил формы.');
       await wrapper.find('form').trigger('submit');
       pending.progress(40);
       await flushPromises();
@@ -465,7 +477,10 @@ describe('LabSubmissionPage', () => {
         'otchet_v3.pdf',
       );
       expect(
-        (wrapper.find('textarea').element as HTMLTextAreaElement).value,
+        (
+          wrapper.find('.lab-submission-page__comment')
+            .element as HTMLTextAreaElement
+        ).value,
       ).toBe('Исправил формы.');
       expect(
         wrapper.find('button[type="submit"]').attributes('disabled'),
@@ -534,7 +549,9 @@ describe('LabSubmissionPage', () => {
         new ApiRequestError(500, 'Загрузка файла прервалась'),
       );
       const wrapper = await mountWithFile();
-      await wrapper.find('textarea').setValue('Исправил формы.');
+      await wrapper
+        .find('.lab-submission-page__comment')
+        .setValue('Исправил формы.');
       await wrapper.find('form').trigger('submit');
       await flushPromises();
 
@@ -581,7 +598,9 @@ describe('LabSubmissionPage', () => {
       await flushPromises();
 
       expect(wrapper.find('.lab-submission-page__upload').exists()).toBe(false);
-      expect(wrapper.find('textarea').attributes('disabled')).toBeUndefined();
+      expect(
+        wrapper.find('.lab-submission-page__comment').attributes('disabled'),
+      ).toBeUndefined();
       expect(wrapper.find('.lab-submission-page__submit-error').exists()).toBe(
         false,
       );
@@ -669,6 +688,7 @@ describe('LabSubmissionPage', () => {
       number: 3,
       title: 'Работа В',
       status: LabStatus.Locked,
+      maxGrade: 10,
       deadline: toIsoDateTime('2026-10-29T23:59:00+03:00'),
     };
     data.attempts = [];
