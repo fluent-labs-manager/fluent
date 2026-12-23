@@ -37,6 +37,9 @@ export function createLabReviewFiles(
   const files = new Map<number, StoredLabFile>();
   for (const record of records) {
     for (const attempt of record.attempts) {
+      if (attempt.file === null) {
+        continue;
+      }
       const notebook = attempt.file.name.endsWith('.ipynb');
       const content = notebook
         ? '{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}\n'

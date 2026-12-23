@@ -83,11 +83,6 @@ function selectLab(lab: Lab): void {
   });
 }
 
-function openVariant(): void {
-  // TODO: перейти к условиям варианта. Куда именно (страница Fluent, PDF,
-  // внешний ресурс) — ещё не решено.
-}
-
 function openTask(): void {
   // TODO: перейти к заданию, когда появится страница сдачи лабораторной.
 }
@@ -182,7 +177,6 @@ function openTask(): void {
               name: 'lab-submission',
               params: { courseId, labId: selectedLab.id },
             }"
-            @open-variant="openVariant"
             @open-task="openTask"
           />
         </section>

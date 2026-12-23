@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import SubmissionLinks from '@/components/SubmissionLinks.vue';
 
 import { Paperclip } from '@lucide/vue';
 
 import type { LabAttempt } from '@/api/labs/LabAttempt.dto.ts';
-import { AttemptResult } from '@/types/AttemptResult.ts';
+import AttemptResultBadge from '@/components/AttemptResultBadge.vue';
 import { formatNumericDate } from '@/utils/DateFormatter.ts';
 import { formatFileSize } from '@/utils/FileFormatter.ts';
 
@@ -16,21 +17,13 @@ const props = withDefaults(
   { commentLabel: 'Ваш комментарий' },
 );
 
-const resultLabels: Record<AttemptResult, string> = {
-  [AttemptResult.Rejected]: 'Отклонено',
-  [AttemptResult.Pending]: 'На проверке',
-  [AttemptResult.Accepted]: 'Принято',
-};
-
 const title = computed<string>(
   () =>
     `Попытка ${String(props.attempt.number)} — ${formatNumericDate(props.attempt.submittedAt)}`,
 );
 
-const resultLabel = computed<string>(() => resultLabels[props.attempt.result]);
-
 const fileSize = computed<string>(() =>
-  formatFileSize(props.attempt.file.size),
+  props.attempt.file === null ? '' : formatFileSize(props.attempt.file.size),
 );
 </script>
 
@@ -38,12 +31,10 @@ const fileSize = computed<string>(() =>
   <article class="lab-attempt-card">
     <div class="lab-attempt-card__header">
       <h3 class="lab-attempt-card__title">{{ title }}</h3>
-      <span
+      <AttemptResultBadge
         class="lab-attempt-card__result"
-        :class="`lab-attempt-card__result--${attempt.result}`"
-      >
-        {{ resultLabel }}
-      </span>
+        :result="attempt.result"
+      />
     </div>
 
     <p
@@ -60,7 +51,11 @@ const fileSize = computed<string>(() =>
       {{ commentLabel }}: {{ attempt.comment }}
     </p>
 
-    <div class="lab-attempt-card__file">
+    <SubmissionLinks :links="attempt.links" />
+    <div
+      v-if="attempt.file !== null"
+      class="lab-attempt-card__file"
+    >
       <Paperclip
         :size="14"
         aria-hidden="true"
@@ -98,32 +93,6 @@ const fileSize = computed<string>(() =>
   margin: 0;
   font-size: var(--font-size-lg);
   font-weight: 700;
-}
-
-.lab-attempt-card__result {
-  flex-shrink: 0;
-  padding: 0.25em 0.75em;
-  border-radius: 1em;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.lab-attempt-card__result--rejected {
-  background-color: var(--color-error-surface);
-  color: var(--color-error);
-}
-
-.lab-attempt-card__result--pending {
-  background-color: var(--color-review-surface);
-  color: var(--color-review);
-}
-
-.lab-attempt-card__result--accepted {
-  background-color: var(--color-success-surface);
-  color: var(--color-success-text);
 }
 
 .lab-attempt-card__teacher-comment {

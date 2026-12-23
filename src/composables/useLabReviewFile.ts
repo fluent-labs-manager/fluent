@@ -62,6 +62,10 @@ export function useLabReviewFile(
       return;
     }
     const target = attempt ?? review.attempt;
+    if (target.file === null) {
+      error.value = 'Файл не приложен';
+      return;
+    }
     const requestGeneration = generation;
     busy.value = action;
     error.value = null;

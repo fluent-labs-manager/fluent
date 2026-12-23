@@ -12,7 +12,11 @@ interface UseLabAttemptSubmitResult {
   error: Ref<string | null>;
   // вернёт работу с новой попыткой или null, если отправить не удалось,
   // загрузку отменили или, пока файл грузился, открыли другую работу
-  submit: (file: File, comment: string | null) => Promise<LabSubmission | null>;
+  submit: (
+    file: File | null,
+    comment: string | null,
+    links?: string[],
+  ) => Promise<LabSubmission | null>;
   // прервать загрузку: попытка не создаётся, форму можно отправить снова
   cancel: () => void;
 }
@@ -58,8 +62,9 @@ export function useLabAttemptSubmit(
   }
 
   async function submit(
-    file: File,
+    file: File | null,
     comment: string | null,
+    links: string[] = [],
   ): Promise<LabSubmission | null> {
     // пока идёт отправка, второй раз работу не отправить
     if (isSubmitting.value) {
@@ -85,6 +90,7 @@ export function useLabAttemptSubmit(
           }
         },
         controller.signal,
+        links,
       );
       return isCurrent() ? result : null;
     } catch (submitError: unknown) {

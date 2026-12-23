@@ -9,6 +9,8 @@ import {
 } from '@/constants/labSubmission.ts';
 import { formatFileSize } from '@/utils/FileFormatter.ts';
 
+const props = defineProps<{ disabled?: boolean }>();
+
 const emit = defineEmits<{
   select: [file: File];
 }>();
@@ -25,13 +27,15 @@ const accept = ALLOWED_FILE_EXTENSIONS.map((extension) => `.${extension}`).join(
 const hint = `${ALLOWED_FILE_EXTENSIONS.join(', ').toUpperCase()} до ${formatFileSize(MAX_FILE_SIZE_BYTES)}`;
 
 function openPicker(): void {
-  input.value?.click();
+  if (!props.disabled) {
+    input.value?.click();
+  }
 }
 
 // к попытке прикладывается один файл: из нескольких берём первый
 function selectFirst(files: FileList | null | undefined): void {
   const file = files?.[0];
-  if (file !== undefined) {
+  if (!props.disabled && file !== undefined) {
     emit('select', file);
   }
 }
@@ -53,7 +57,7 @@ function onDrop(event: DragEvent): void {
 <template>
   <div
     class="file-dropzone"
-    :class="{ 'file-dropzone--dragging': isDragging }"
+    :class="{ 'file-dropzone--dragging': isDragging && !disabled }"
     @dragover.prevent="isDragging = true"
     @dragleave="isDragging = false"
     @drop.prevent="onDrop"
@@ -68,6 +72,7 @@ function onDrop(event: DragEvent): void {
     <button
       class="file-dropzone__button"
       type="button"
+      :disabled="disabled"
       @click="openPicker"
     >
       Выбрать файл
@@ -77,6 +82,7 @@ function onDrop(event: DragEvent): void {
       class="file-dropzone__input"
       type="file"
       :accept="accept"
+      :disabled="disabled"
       tabindex="-1"
       aria-hidden="true"
       @change="onChange"

@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import Message from 'primevue/message';
 import Button from 'primevue/button';
 import ProgressSpinner from 'primevue/progressspinner';
+import SubmissionLinks from '@/components/SubmissionLinks.vue';
 import LabAttemptCard from '@/components/LabAttemptCard.vue';
 import { useLabReviewDecision } from '@/composables/useLabReviewDecision.ts';
 import type { ReviewAction } from '@/composables/useLabReviewDecision.ts';
@@ -42,7 +43,7 @@ const student = computed(() => ({
       ? review.value.lab.variant
       : null,
   labNumber: review.value?.lab.number ?? null,
-  fileName: review.value?.attempt.file.name ?? '',
+  fileName: review.value?.attempt.file?.name ?? '',
 }));
 function retry(): void {
   if (userStore.user === null) {
@@ -83,7 +84,7 @@ const previewPanel = ref<HTMLElement | null>(null);
 const previewButton = ref<HTMLButtonElement | null>(null);
 const previousAttempts = computed(() =>
   [...(review.value?.attempts ?? [])]
-    .filter((attempt) => attempt.id !== review.value?.attempt.id)
+    .filter((attempt) => attempt.id !== review.value?.attempt.id && attempt.result !== AttemptResult.Withdrawn)
     .sort((a, b) => b.number - a.number),
 );
 watch(
@@ -253,7 +254,11 @@ const handleRemoveQuestion = (index: number): void => {
           </p>
           <h2 class="student-name">{{ student.name }}</h2>
 
-          <div class="file-chip">
+          <SubmissionLinks :links="review.attempt.links" />
+          <div
+            v-if="review.attempt.file !== null"
+            class="file-chip"
+          >
             <Code
               :size="17"
               class="file-icon"
@@ -272,7 +277,7 @@ const handleRemoveQuestion = (index: number): void => {
           </p>
         </article>
 
-        <div class="review-actions">
+        <div v-if="review.attempt.file !== null" class="review-actions">
           <button
             ref="previewButton"
             class="action-outline-btn"

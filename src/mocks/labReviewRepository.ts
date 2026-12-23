@@ -159,18 +159,19 @@ export const labReviewRepository = {
   async submit(
     courseId: number,
     labId: number,
-    file: File,
+    file: File | null,
     comment: string | null,
     submittedAt: IsoDateTime,
     signal?: AbortSignal,
+    links: string[] = [],
   ): Promise<LabSubmission> {
     signal?.throwIfAborted();
     // Чтение байтов завершается до открытия транзакции: await внутри активной
     // транзакции может сделать её неактивной. Запись остаётся атомарной.
-    const stored: StoredLabFile = {
-      bytes: await file.arrayBuffer(),
-      type: file.type,
-    };
+    const stored: StoredLabFile | null =
+      file === null
+        ? null
+        : { bytes: await file.arrayBuffer(), type: file.type };
     return transact(
       true,
       (store, files) => {
@@ -178,15 +179,19 @@ export const labReviewRepository = {
         const record = store.submit(
           courseId,
           labId,
-          { name: file.name, size: file.size },
+          file === null ? null : { name: file.name, size: file.size },
           comment,
           submittedAt,
+          undefined,
+          links,
         );
         const attempt = record.attempts[record.attempts.length - 1];
         if (attempt === undefined) {
           throw new ApiRequestError(500, 'Не удалось создать попытку');
         }
-        files.put(stored, attempt.id);
+        if (stored !== null) {
+          files.put(stored, attempt.id);
+        }
         return {
           course: store.getCourse(courseId),
           lab: record.lab,
@@ -194,6 +199,15 @@ export const labReviewRepository = {
         };
       },
       signal,
+    );
+  },
+  withdraw(
+    courseId: number,
+    labId: number,
+    attemptId: number,
+  ): Promise<LabSubmission> {
+    return transact(true, (store) =>
+      store.withdraw(courseId, labId, attemptId),
     );
   },
   review(attemptId: number, decision: LabReviewDecision): Promise<LabReview> {

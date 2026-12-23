@@ -84,7 +84,7 @@ describe('файл выбранной попытки', () => {
     const { files } = setup();
     const old = structuredClone(labReviewFixture.attempt);
     old.id = 21;
-    old.file.name = 'old.pdf';
+    old.file = { name: 'old.pdf', size: 100 };
     await files.download(old);
     expect(getLabAttemptFileStub).toHaveBeenCalledWith(21);
     expect(downloadLabFile).toHaveBeenCalledWith(expect.any(Blob), 'old.pdf');

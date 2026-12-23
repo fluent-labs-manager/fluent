@@ -57,20 +57,25 @@ vi.mock('@/mocks/labReviewRepository.ts', async () => {
       submit: (
         courseId: number,
         labId: number,
-        file: File,
+        file: File | null,
         comment: string | null,
         submittedAt: import('@/types/IsoDateTime.ts').IsoDateTime,
         signal?: AbortSignal,
+        links: string[] = [],
       ): Promise<LabSubmission> => {
         signal?.throwIfAborted();
         const record = store.submit(
           courseId,
           labId,
-          { name: file.name, size: file.size },
+          file === null ? null : { name: file.name, size: file.size },
           comment,
           submittedAt,
+          undefined,
+          links,
         );
-        files.set(record.attempts.at(-1)?.id ?? -1, file);
+        if (file !== null) {
+          files.set(record.attempts.at(-1)?.id ?? -1, file);
+        }
         return Promise.resolve({
           course: store.getCourse(courseId),
           lab: record.lab,

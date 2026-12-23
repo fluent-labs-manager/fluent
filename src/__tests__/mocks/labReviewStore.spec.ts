@@ -150,9 +150,11 @@ describe('единое состояние сдачи и проверки', () =>
   it('снимки не дают менять хранилище снаружи; экземпляры изолированы', () => {
     const store = createLabReviewStore();
     const snapshot = store.getReview(2021);
-    snapshot.attempt.file.name = 'changed';
+    if (snapshot.attempt.file !== null) {
+      snapshot.attempt.file.name = 'changed';
+    }
     snapshot.student.name = 'changed';
-    expect(store.getReview(2021).attempt.file.name).toBe(
+    expect(store.getReview(2021).attempt.file?.name).toBe(
       'gradient_descent.ipynb',
     );
     store.review(2021, { result: 'accepted', grade: 5, comment: null });

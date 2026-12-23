@@ -1,3 +1,4 @@
+import { normalizeSubmissionLinks } from '@/utils/SubmissionLinks.ts';
 import type { Lab } from '@/api/labs/Lab.dto.ts';
 import type { LabAttempt } from '@/api/labs/LabAttempt.dto.ts';
 import type { LabReview, LabReviewDecision } from '@/api/labs/LabReview.dto.ts';
@@ -33,6 +34,11 @@ export interface StudentLab {
 
 export interface LabReviewStore {
   snapshot: () => StudentLab[];
+  withdraw: (
+    courseId: number,
+    labId: number,
+    attemptId: number,
+  ) => LabSubmission;
   getCourse: (courseId: number) => Course;
   getCourseLabs: (courseId: number) => CourseLabs;
   getSubmission: (courseId: number, labId: number) => LabSubmission;
@@ -43,10 +49,11 @@ export interface LabReviewStore {
   submit: (
     courseId: number,
     labId: number,
-    file: SubmittedFile,
+    file: SubmittedFile | null,
     comment: string | null,
     submittedAt: IsoDateTime,
     studentId?: number,
+    links?: string[],
   ) => StudentLab;
   getReview: (attemptId: number) => LabReview;
   getQueue: () => ReviewQueueItem[];
@@ -224,21 +231,35 @@ export function createLabReviewStore(
   function submit(
     courseId: number,
     labId: number,
-    file: SubmittedFile,
+    file: SubmittedFile | null,
     comment: string | null,
     submittedAt: IsoDateTime,
     studentId = currentUser.id,
+    links: string[] = [],
   ): StudentLab {
     const record = findLab(courseId, labId, studentId);
     const lab = record.lab;
     if (lab.status !== LabStatus.NotSubmitted) {
       throw new ApiRequestError(409, 'Работу сейчас нельзя отправить');
     }
+    let normalized: string[];
+    try {
+      normalized = normalizeSubmissionLinks(links);
+    } catch (error) {
+      throw new ApiRequestError(
+        400,
+        error instanceof Error ? error.message : 'Некорректные ссылки',
+      );
+    }
+    if (file === null && normalized.length === 0) {
+      throw new ApiRequestError(400, 'Прикрепите файл или добавьте ссылку');
+    }
     const attempt: LabAttempt = {
       id: nextAttemptId++,
       number: (record.attempts[record.attempts.length - 1]?.number ?? 0) + 1,
       submittedAt,
       file: structuredClone(file),
+      links: normalized,
       comment,
       teacherComment: null,
       result: AttemptResult.Pending,
@@ -246,6 +267,37 @@ export function createLabReviewStore(
     record.attempts.push(attempt);
     record.lab = { ...lab, status: LabStatus.PendingReview, submittedAt };
     return structuredClone(record);
+  }
+
+  function withdraw(
+    courseId: number,
+    labId: number,
+    attemptId: number,
+  ): LabSubmission {
+    const record = findLab(courseId, labId, currentUser.id);
+    const latest = record.attempts[record.attempts.length - 1];
+    if (
+      record.lab.status !== LabStatus.PendingReview ||
+      latest?.id !== attemptId ||
+      latest.result !== AttemptResult.Pending
+    ) {
+      throw new ApiRequestError(
+        409,
+        'Работа уже проверена, отозвана или появилась новая попытка',
+      );
+    }
+    const { id, number, title, deadline, variant, maxGrade } = record.lab;
+    record.lab = {
+      id,
+      number,
+      title,
+      deadline,
+      variant,
+      maxGrade,
+      status: LabStatus.NotSubmitted,
+    };
+    latest.result = AttemptResult.Withdrawn;
+    return getSubmission(courseId, labId);
   }
 
   function getReview(attemptId: number): LabReview {
@@ -343,6 +395,7 @@ export function createLabReviewStore(
   }
 
   return {
+    withdraw,
     getLab,
     getLabs,
     getCourse,

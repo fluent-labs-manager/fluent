@@ -539,12 +539,11 @@ describe('CourseLabsViewingPage', () => {
       expect(wrapper.find('.active-lab-card__variant-value').text()).toBe('42');
     });
 
-    it('кнопки «Получить вариант» и «Открыть задание» доступны', async () => {
+    it('кнопка «Открыть задание» доступна', async () => {
       const wrapper = await mountPage();
       const buttons = wrapper.findAll('button.active-lab-card__button');
 
       expect(buttons.map((button) => button.text())).toEqual([
-        'Получить вариант',
         'Открыть задание',
       ]);
       buttons.forEach((button) => {
@@ -571,7 +570,7 @@ describe('CourseLabsViewingPage', () => {
         wrapper
           .findAll('.active-lab-card__button')
           .map((button) => button.text()),
-      ).toEqual(['Сдать работу', 'Получить вариант', 'Открыть задание']);
+      ).toEqual(['Сдать работу', 'Открыть задание']);
     });
 
     it('основным цветом выделена только кнопка сдачи', async () => {
@@ -582,20 +581,6 @@ describe('CourseLabsViewingPage', () => {
           .findAll('.active-lab-card__button--primary')
           .map((button) => button.text()),
       ).toEqual(['Сдать работу']);
-    });
-
-    it('«Получить вариант» ничего не запрашивает и не меняет страницу', async () => {
-      const wrapper = await mountPage();
-      const html = wrapper.html();
-
-      await wrapper
-        .findAll('.active-lab-card__button')
-        .find((button) => button.text() === 'Получить вариант')
-        ?.trigger('click');
-      await flushPromises();
-
-      expect(mockedGetCourseLabs).toHaveBeenCalledTimes(1);
-      expect(wrapper.html()).toBe(html);
     });
   });
 

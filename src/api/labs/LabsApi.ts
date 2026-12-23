@@ -64,10 +64,11 @@ let hasUploadFailed = false;
 export async function submitLabAttemptStub(
   courseId: number,
   labId: number,
-  file: File,
+  file: File | null,
   comment: string | null,
   onProgress: (percent: number) => void = () => undefined,
   signal?: AbortSignal,
+  links: string[] = [],
 ): Promise<LabSubmission> {
   if (getMockMode() === 'error') {
     await mockDelay();
@@ -106,6 +107,7 @@ export async function submitLabAttemptStub(
     comment,
     toIsoDateTime(new Date().toISOString()),
     signal,
+    links,
   );
   return result;
 }
@@ -169,4 +171,13 @@ export async function resetLabsMockStub(): Promise<void> {
   await resetLabReviewFixtures();
   hasUploadFailed = false;
   hasReviewFailed = false;
+}
+
+export async function withdrawLabAttemptStub(
+  courseId: number,
+  labId: number,
+  attemptId: number,
+): Promise<LabSubmission> {
+  await reviewRequestDelay();
+  return labReviewRepository.withdraw(courseId, labId, attemptId);
 }
