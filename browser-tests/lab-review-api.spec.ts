@@ -32,9 +32,6 @@ test('файл и попытка переживают reload и смену ро�
     const api = (await import(path)) as LabsApi;
     const queue = await api.getReviewQueueStub(1);
     const file = await api.getLabAttemptFileStub(id);
-    const utilsPath = '/src/utils/LabFile.ts';
-    const utils = (await import(utilsPath)) as FileUtils;
-    const preview = await utils.createLabFilePreview(file, 'solution.py');
     const review = await api.saveLabReviewStub(id, {
       result: 'accepted',
       grade: 10,
@@ -43,18 +40,12 @@ test('файл и попытка переживают reload и смену ро�
     return {
       queue,
       content: await file.text(),
-      preview:
-        preview?.kind === 'text'
-          ? { kind: preview.kind, text: preview.text }
-          : null,
       review,
     };
   }, attemptId);
   expect(result.queue.map((item) => item.id)).toContain(attemptId);
   expect(result.queue.every((item) => item.courseId === 1)).toBe(true);
   expect(result.content).toBe('print("<script>hi</script>")\n');
-  // Не сериализуем dispose-функцию: проверяем текстовые данные.
-  expect(result.preview).toMatchObject({ kind: 'text', text: result.content });
   expect(result.review.lab).toMatchObject({
     status: 'submitted',
     maxGrade: 10,
@@ -266,10 +257,6 @@ test('начальные файлы настоящие, сброс удаляе�
     const utilsPath = '/src/utils/LabFile.ts';
     const utils = (await import(utilsPath)) as FileUtils;
     utils.downloadLabFile(await api.getLabAttemptFileStub(id), 'archive.zip');
-    const unsupported = await utils.createLabFilePreview(
-      await api.getLabAttemptFileStub(id),
-      'archive.zip',
-    );
     await api.resetLabsMockStub();
     let status = 0;
     try {
@@ -281,13 +268,11 @@ test('начальные файлы настоящие, сброс удаляе�
       header: (await initialFile.text()).slice(0, 8),
       size: initialFile.size,
       status,
-      unsupported,
     };
   });
   expect(result.header).toBe('%PDF-1.4');
   expect(result.size).toBeGreaterThan(0);
   expect(result.status).toBe(404);
-  expect(result.unsupported).toBeNull();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('archive.zip');
   const downloadedPath = await download.path();

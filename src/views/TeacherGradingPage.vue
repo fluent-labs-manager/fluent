@@ -84,7 +84,7 @@ const {
   save,
 } = useLabReviewDecision(review, enabled);
 const {
-  busy: fileBusy,
+  isDownloading,
   error: fileError,
   download,
 } = useLabReviewFile(review, enabled);
@@ -233,7 +233,7 @@ const handleRemoveQuestion = (index: number): void => {
           <button
             class="action-outline-btn"
             type="button"
-            :disabled="fileBusy !== null || isSaving"
+            :disabled="isDownloading || isSaving"
             @click="download()"
           >
             <Download :size="16" />
@@ -241,7 +241,7 @@ const handleRemoveQuestion = (index: number): void => {
           </button>
         </div>
         <p
-          v-if="fileBusy === 'download'"
+          v-if="isDownloading"
           role="status"
         >
           Загрузка файла для скачивания…
@@ -273,7 +273,7 @@ const handleRemoveQuestion = (index: number): void => {
               severity="secondary"
               variant="text"
               :aria-label="'Скачать файл попытки ' + String(attempt.number)"
-              :disabled="fileBusy !== null"
+              :disabled="isDownloading"
               @click="download(attempt)"
             />
           </div>

@@ -3,28 +3,20 @@ import type { EffectScope } from 'vue';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { useLabReviewFile } from '@/composables/useLabReviewFile.ts';
 import { getLabAttemptFileStub } from '@/api/labs/LabsApi.ts';
-import { createLabFilePreview, downloadLabFile } from '@/utils/LabFile.ts';
-import type { LabFilePreview } from '@/utils/LabFile.ts';
+import { downloadLabFile } from '@/utils/LabFile.ts';
 import type { LabReview } from '@/api/labs/LabReview.dto.ts';
 import { ApiRequestError } from '@/utils/ApiResolver.ts';
 import { labReviewFixture } from '../fixtures.ts';
 
 vi.mock('@/api/labs/LabsApi.ts', () => ({ getLabAttemptFileStub: vi.fn() }));
 vi.mock('@/utils/LabFile.ts', () => ({
-  createLabFilePreview: vi.fn(),
   downloadLabFile: vi.fn(),
 }));
 let scope: EffectScope;
-const dispose = vi.fn();
 beforeEach(() => {
   scope = effectScope();
   vi.resetAllMocks();
   vi.mocked(getLabAttemptFileStub).mockResolvedValue(new Blob(['file']));
-  vi.mocked(createLabFilePreview).mockResolvedValue({
-    kind: 'pdf',
-    url: 'blob:pdf',
-    dispose,
-  });
 });
 afterEach(() => {
   scope.stop();
@@ -43,42 +35,30 @@ function setup(): {
 }
 
 describe('файл выбранной попытки', () => {
-  it('закрытие просмотра освобождает URL', async () => {
+  it('не запускает второе скачивание до завершения первого', async () => {
     const { files } = setup();
-    await files.openPreview();
-    expect(getLabAttemptFileStub).toHaveBeenCalledWith(501);
-    expect(files.preview.value).toMatchObject({ url: 'blob:pdf' });
-    files.closePreview();
-    expect(dispose).toHaveBeenCalledOnce();
-    expect(files.isOpen.value).toBe(false);
-  });
-  it('смена попытки и размонтирование освобождают просмотр', async () => {
-    const { source, files } = setup();
-    await files.openPreview();
-    source.value = null;
-    expect(dispose).toHaveBeenCalledOnce();
-    source.value = structuredClone(labReviewFixture);
-    await files.openPreview();
-    scope.stop();
-    expect(dispose).toHaveBeenCalledTimes(2);
-  });
-  it('поздно созданный preview освобождается после закрытия', async () => {
-    let finish: (value: LabFilePreview) => void = () => undefined;
-    vi.mocked(createLabFilePreview).mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    const { files } = setup();
-    const request = files.openPreview();
-    await vi.waitFor(() => {
-      expect(createLabFilePreview).toHaveBeenCalled();
-    });
-    files.closePreview();
-    finish({ kind: 'pdf', url: 'blob:old', dispose });
+    const request = files.download();
+    expect(files.isDownloading.value).toBe(true);
+    await files.download();
     await request;
-    expect(dispose).toHaveBeenCalledOnce();
-    expect(files.preview.value).toBeNull();
+    expect(getLabAttemptFileStub).toHaveBeenCalledOnce();
+    expect(downloadLabFile).toHaveBeenCalledOnce();
+    expect(files.isDownloading.value).toBe(false);
+  });
+  it('игнорирует ответ после смены попытки', async () => {
+    const { source, files } = setup();
+    const request = files.download();
+    source.value = null;
+    await request;
+    expect(downloadLabFile).not.toHaveBeenCalled();
+    expect(files.isDownloading.value).toBe(false);
+  });
+  it('не скачивает файл после размонтирования', async () => {
+    const { files } = setup();
+    const request = files.download();
+    scope.stop();
+    await request;
+    expect(downloadLabFile).not.toHaveBeenCalled();
   });
   it('скачивание истории использует ID и имя той попытки', async () => {
     const { files } = setup();
@@ -94,20 +74,21 @@ describe('файл выбранной попытки', () => {
       new ApiRequestError(503, 'Не удалось загрузить файл'),
     );
     const { files } = setup();
-    await files.openPreview();
-    expect(files.error.value).toBe('Не удалось загрузить файл');
-    expect(files.busy.value).toBeNull();
-    await files.openPreview();
-    expect(files.error.value).toBeNull();
-    expect(files.preview.value).not.toBeNull();
-  });
-  it('неподдерживаемый формат оставляет возможность скачивания', async () => {
-    vi.mocked(createLabFilePreview).mockResolvedValue(null);
-    const { files } = setup();
-    await files.openPreview();
-    expect(files.isOpen.value).toBe(true);
-    expect(files.preview.value).toBeNull();
     await files.download();
+    expect(files.error.value).toBe('Не удалось загрузить файл');
+    expect(files.isDownloading.value).toBe(false);
+    await files.download();
+    expect(files.error.value).toBeNull();
     expect(downloadLabFile).toHaveBeenCalledOnce();
+  });
+  it('не запрашивает файл у попытки только со ссылкой', async () => {
+    const { files } = setup();
+    await files.download({
+      ...labReviewFixture.attempt,
+      file: null,
+      links: ['https://example.com/'],
+    });
+    expect(files.error.value).toBe('Файл не приложен');
+    expect(getLabAttemptFileStub).not.toHaveBeenCalled();
   });
 });

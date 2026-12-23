@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import TeacherGradingPage from '@/views/TeacherGradingPage.vue';
-import { createLabFilePreview, downloadLabFile } from '@/utils/LabFile.ts';
+import { downloadLabFile } from '@/utils/LabFile.ts';
 import {
   getLabReviewStub,
   getLabAttemptFileStub,
@@ -22,7 +22,6 @@ vi.mock('@/api/labs/LabsApi.ts', () => ({
   saveLabReviewStub: vi.fn(),
 }));
 vi.mock('@/utils/LabFile.ts', () => ({
-  createLabFilePreview: vi.fn(),
   downloadLabFile: vi.fn(),
 }));
 vi.mock('vue-router', () => ({
@@ -37,11 +36,6 @@ beforeEach(() => {
   vi.mocked(getLabAttemptFileStub)
     .mockReset()
     .mockResolvedValue(new Blob(['code']));
-  vi.mocked(createLabFilePreview).mockReset().mockResolvedValue({
-    kind: 'text',
-    text: '<script>not executed</script>',
-    dispose: vi.fn(),
-  });
   vi.mocked(downloadLabFile).mockReset();
   vi.mocked(getLabReviewStub)
     .mockReset()
